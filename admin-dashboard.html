@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Dashboard - VMITR CART</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+.tabs { display: flex; border-bottom: 2px solid var(--border-light); margin-bottom: 24px; }
+.tab-link { padding: 12px 24px; font-size: 14px; font-weight: 600; color: var(--text-secondary); border-bottom: 2px solid transparent; margin-bottom: -2px; cursor: pointer; text-decoration: none; transition: all .2s; }
+.tab-link:hover { color: var(--orange); }
+.tab-link.active { color: var(--orange); border-bottom-color: var(--orange); }
+.tab-pane { display: none; }
+.tab-pane.active { display: block; }
+.action-btn-group { display: flex; gap: 6px; }
+.modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; }
+.modal.active { display: flex; }
+.modal-card { background: var(--white); border-radius: var(--radius); padding: 24px; width: 100%; max-width: 450px; box-shadow: var(--shadow-lg); }
+.modal-title { font-size: 16px; font-weight: 700; color: var(--green); margin-bottom: 16px; }
+</style>
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="nav-brand"><a href="admin-dashboard.html">VMITR CART <span style="font-weight:400;font-size:14px;">Admin Portal</span></a></div>
+  <div class="nav-links">
+    <span class="nav-user">Administrator</span>
+    <a href="#" onclick="logout();return false;" class="btn btn-sm btn-outline">Logout</a>
+  </div>
+</nav>
+
+<div class="container">
+  <div class="page-header">
+    <h1>Admin Control Center</h1>
+    <p>Manage platform vendors, product catalog reviews, withdrawals, and configurations</p>
+  </div>
+  
+  <div id="alert-area"></div>
+
+  <div class="tabs">
+    <a class="tab-link active" onclick="switchTab('overview')" id="tab-overview-btn">Overview</a>
+    <a class="tab-link" onclick="switchTab('vendors')" id="tab-vendors-btn">Vendors</a>
+    <a class="tab-link" onclick="switchTab('products')" id="tab-products-btn">Product Reviews</a>
+    <a class="tab-link" onclick="switchTab('withdrawals')" id="tab-withdrawals-btn">Withdrawals</a>
+    <a class="tab-link" onclick="switchTab('settings')" id="tab-settings-btn">Platform Settings</a>
+  </div>
+
+  <!-- OVERVIEW TAB -->
+  <div class="tab-pane active" id="tab-overview">
+    <div class="stats-grid">
+      <div class="stat-card sc-green">
+        <div class="stat-label">Total Platform Sales</div>
+        <div class="stat-value" id="statSales">-</div>
+      </div>
+      <div class="stat-card sc-blue">
+        <div class="stat-label">Total Vendors</div>
+        <div class="stat-value" id="statVendors">-</div>
+      </div>
+      <div class="stat-card sc-orange">
+        <div class="stat-label">Active Products</div>
+        <div class="stat-value" id="statProducts">-</div>
+      </div>
+      <div class="stat-card sc-purple">
+        <div class="stat-label">Pending Payouts</div>
+        <div class="stat-value" id="statWithdrawals">-</div>
+      </div>
+    </div>
+    
+    <div class="card">
+      <h2>System Status</h2>
+      <p style="color: var(--text-secondary);">
+        All operations are running normally. Platform databases, static media directory servers, and background reloader processes are active and responsive.
+      </p>
+    </div>
+  </div>
+
+  <!-- VENDORS TAB -->
+  <div class="tab-pane" id="tab-vendors">
+    <div class="card">
+      <h2>Registered Vendors</h2>
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Business Details</th>
+              <th>Email Address</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="vendorsTableBody">
+            <tr><td colspan="5" style="text-align: center;">Loading vendors...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRODUCT REVIEWS TAB -->
+  <div class="tab-pane" id="tab-products">
+    <div class="card">
+      <h2>Product Approvals</h2>
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Product Details</th>
+              <th>Vendor ID</th>
+              <th>Price</th>
+              <th>Stock</th>
+              <th>Status</th>
+              <th>Approval</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="productsTableBody">
+            <tr><td colspan="8" style="text-align: center;">Loading product reviews...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- WITHDRAWALS TAB -->
+  <div class="tab-pane" id="tab-withdrawals">
+    <div class="card">
+      <h2>Withdrawal Requests</h2>
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Vendor ID</th>
+              <th>Requested Amount</th>
+              <th>Fee</th>
+              <th>Net Payout</th>
+              <th>Method</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="withdrawalsTableBody">
+            <tr><td colspan="8" style="text-align: center;">Loading payout requests...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS TAB -->
+  <div class="tab-pane" id="tab-settings">
+    <div class="card">
+      <h2>Global Settings</h2>
+      <form id="settings-form" onsubmit="saveSettings(event)">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="s-commission">Default Commission Rate (%)</label>
+            <input type="number" id="s-commission" required min="0" max="100" step="0.1">
+          </div>
+          <div class="form-group">
+            <label for="s-min-withdrawal">Minimum Withdrawal Amount (INR)</label>
+            <input type="number" id="s-min-withdrawal" required min="1">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="s-withdrawal-fee">Withdrawal Fee (INR)</label>
+            <input type="number" id="s-withdrawal-fee" required min="0">
+          </div>
+          <div class="form-group">
+            <label for="s-currency">Currency Code</label>
+            <input type="text" id="s-currency" required placeholder="e.g. INR">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="s-auto-approve">Auto Approve Vendors</label>
+            <select id="s-auto-approve">
+              <option value="1">Enabled</option>
+              <option value="0">Disabled</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="s-prod-approval">Product Approval Required</label>
+            <select id="s-prod-approval">
+              <option value="1">Enabled</option>
+              <option value="0">Disabled</option>
+            </select>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary" id="save-settings-btn" style="margin-top: 12px;">Save Configurations</button>
+      </form>
+    </div>
+  </div>
+
+</div>
+
+<!-- WITHDRAWAL PROCESSING MODAL -->
+<div class="modal" id="payoutModal">
+  <div class="modal-card">
+    <div class="modal-title" id="payoutModalTitle">Process Payout</div>
+    <form id="payout-form" onsubmit="submitPayoutDecision(event)">
+      <input type="hidden" id="payout-id">
+      <input type="hidden" id="payout-action">
+      <div class="form-group">
+        <label for="payout-notes">Admin Notes</label>
+        <textarea id="payout-notes" placeholder="Enter reason or transaction details..."></textarea>
+      </div>
+      <div class="form-group" id="payout-ref-group">
+        <label for="payout-ref">Transaction Reference / UTR Number</label>
+        <input type="text" id="payout-ref" placeholder="e.g. UTR12345678">
+      </div>
+      <div class="action-buttons" style="display:flex; justify-content:flex-end; gap:8px; margin-top:20px;">
+        <button type="button" class="btn btn-outline" onclick="closePayoutModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="payout-submit-btn">Submit Decision</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="assets/app.js"></script>
+<script>
+const token = localStorage.getItem('admin_token');
+if (!token) {
+  window.location.href = 'admin-login.html';
+}
+
+async function fetchAPI(endpoint, options = {}) {
+  const headers = {
+    'Authorization': `Bearer ${token}`,
+    'Content-Type': 'application/json',
+    ...options.headers
+  };
+  const fetchOpts = { ...options, headers };
+  if (fetchOpts.body && typeof fetchOpts.body === 'object') {
+    fetchOpts.body = JSON.stringify(fetchOpts.body);
+  }
+  const res = await fetch(`/api/admin${endpoint}`, fetchOpts);
+  if (res.status === 401) {
+    logout();
+  }
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => null);
+    throw new Error(errorData?.detail || 'API Request failed');
+  }
+  return res.json();
+}
+
+function logout() {
+  localStorage.removeItem('admin_token');
+  window.location.href = 'admin-login.html';
+}
+
+function switchTab(tabId) {
+  document.querySelectorAll('.view-section, .tab-pane').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.tab-link').forEach(el => el.classList.remove('active'));
+  
+  document.getElementById('tab-' + tabId).classList.add('active');
+  document.getElementById('tab-' + tabId + '-btn').classList.add('active');
+  
+  if (tabId === 'overview') {
+    loadDashboardStats();
+  } else if (tabId === 'vendors') {
+    loadVendors();
+  } else if (tabId === 'products') {
+    loadProductReviews();
+  } else if (tabId === 'withdrawals') {
+    loadWithdrawalRequests();
+  } else if (tabId === 'settings') {
+    loadSettings();
+  }
+}
+
+// Stats Tab
+async function loadDashboardStats() {
+  try {
+    const data = await fetchAPI('/dashboard/stats');
+    document.getElementById('statVendors').innerText = data.total_vendors;
+    document.getElementById('statProducts').innerText = data.total_products;
+    document.getElementById('statSales').innerText = fmtCurrency(data.total_sales);
+    document.getElementById('statWithdrawals').innerText = data.pending_withdrawals;
+  } catch (err) {
+    showAlert('error', 'Failed to load stats: ' + err.message);
+  }
+}
+
+// Vendors Tab
+async function loadVendors() {
+  try {
+    const vendors = await fetchAPI('/vendors/');
+    const tbody = document.getElementById('vendorsTableBody');
+    tbody.innerHTML = '';
+    
+    if (vendors.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align: center;">No vendors registered yet.</td></tr>';
+      return;
+    }
+
+    vendors.forEach(v => {
+      let badge = '';
+      let actions = '';
+      if (v.is_approved) {
+        if (v.is_active) {
+          badge = '<span class="badge badge-success">Active</span>';
+          actions = `<button class="btn btn-sm btn-outline" onclick="updateVendorStatus(${v.id}, false, true)" style="color:var(--danger); border-color:var(--danger);">Suspend</button>`;
+        } else {
+          badge = '<span class="badge badge-danger">Suspended</span>';
+          actions = `<button class="btn btn-sm btn-primary" onclick="updateVendorStatus(${v.id}, true, true)">Activate</button>`;
+        }
+      } else {
+        badge = '<span class="badge badge-warning">Pending Approval</span>';
+        actions = `
+          <div class="action-btn-group">
+            <button class="btn btn-sm btn-primary" onclick="updateVendorStatus(${v.id}, true, true)">Approve</button>
+            <button class="btn btn-sm btn-outline" onclick="updateVendorStatus(${v.id}, false, false)" style="color:var(--danger); border-color:var(--danger);">Reject</button>
+          </div>
+        `;
+      }
+
+      tbody.innerHTML += `
+        <tr>
+          <td>#${v.id}</td>
+          <td><strong>${esc(v.shop_name || v.username)}</strong><br><small style="color:var(--text-muted);">Owner: ${esc(v.owner_name)}</small></td>
+          <td>${esc(v.email)}</td>
+          <td>${badge}</td>
+          <td>${actions}</td>
+        </tr>
+      `;
+    });
+  } catch (err) {
+    showAlert('error', 'Failed to load vendors: ' + err.message);
+  }
+}
+
+async function updateVendorStatus(id, isActive, isApproved) {
+  try {
+    await fetchAPI(`/vendors/${id}/status`, {
+      method: 'PUT',
+      body: { is_active: isActive, is_approved: isApproved }
+    });
+    showAlert('success', 'Vendor status updated successfully.');
+    loadVendors();
+  } catch (err) {
+    showAlert('error', 'Failed to update vendor status: ' + err.message);
+  }
+}
+
+// Products Review Tab
+async function loadProductReviews() {
+  try {
+    const products = await fetchAPI('/products/');
+    const tbody = document.getElementById('productsTableBody');
+    tbody.innerHTML = '';
+    
+    if (products.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align: center;">No product submissions found.</td></tr>';
+      return;
+    }
+
+    products.forEach(p => {
+      let badge = '';
+      let actions = '';
+      if (p.approval_status === 'approved') {
+        badge = '<span class="badge badge-success">Approved</span>';
+      } else if (p.approval_status === 'rejected') {
+        badge = '<span class="badge badge-danger">Rejected</span>';
+      } else {
+        badge = '<span class="badge badge-warning">Pending Review</span>';
+        actions = `
+          <div class="action-btn-group">
+            <button class="btn btn-sm btn-primary" onclick="updateProductApproval(${p.id}, 'approved')">Approve</button>
+            <button class="btn btn-sm btn-outline" onclick="updateProductApproval(${p.id}, 'rejected')" style="color:var(--danger); border-color:var(--danger);">Reject</button>
+          </div>
+        `;
+      }
+
+      tbody.innerHTML += `
+        <tr>
+          <td>#${p.id}</td>
+          <td><strong>${esc(p.title)}</strong><br><small style="color:var(--text-muted);">SKU: ${esc(p.sku || 'N/A')}</small></td>
+          <td>#${p.vendor_id}</td>
+          <td>${fmtCurrency(p.price)}</td>
+          <td>${p.quantity}</td>
+          <td>${statusBadge(p.status)}</td>
+          <td>${badge}</td>
+          <td>${actions || '-'}</td>
+        </tr>
+      `;
+    });
+  } catch (err) {
+    showAlert('error', 'Failed to load products: ' + err.message);
+  }
+}
+
+async function updateProductApproval(id, approvalStatus) {
+  try {
+    await fetchAPI(`/products/${id}/approval`, {
+      method: 'PUT',
+      body: { approval_status: approvalStatus }
+    });
+    showAlert('success', 'Product review status updated.');
+    loadProductReviews();
+  } catch (err) {
+    showAlert('error', 'Failed to update product approval: ' + err.message);
+  }
+}
+
+// Withdrawals Tab
+async function loadWithdrawalRequests() {
+  try {
+    const withdrawals = await fetchAPI('/withdrawals/');
+    const tbody = document.getElementById('withdrawalsTableBody');
+    tbody.innerHTML = '';
+    
+    if (withdrawals.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align: center;">No payout requests.</td></tr>';
+      return;
+    }
+
+    withdrawals.forEach(w => {
+      let badge = '';
+      let actions = '';
+      if (w.status === 'approved') {
+        badge = '<span class="badge badge-success">Completed</span>';
+      } else if (w.status === 'rejected') {
+        badge = '<span class="badge badge-danger">Rejected</span>';
+      } else {
+        badge = '<span class="badge badge-warning">Pending Payout</span>';
+        actions = `
+          <div class="action-btn-group">
+            <button class="btn btn-sm btn-primary" onclick="openPayoutModal(${w.id}, 'approved')">Mark Paid</button>
+            <button class="btn btn-sm btn-outline" onclick="openPayoutModal(${w.id}, 'rejected')" style="color:var(--danger); border-color:var(--danger);">Reject</button>
+          </div>
+        `;
+      }
+
+      tbody.innerHTML += `
+        <tr>
+          <td>#${w.id}</td>
+          <td>#${w.vendor_id}</td>
+          <td>${fmtCurrency(w.amount)}</td>
+          <td>${fmtCurrency(w.fee)}</td>
+          <td><strong>${fmtCurrency(w.net_amount)}</strong></td>
+          <td><span style="text-transform: capitalize;">${esc(w.payment_method.replace('_', ' '))}</span></td>
+          <td>${badge}</td>
+          <td>${actions || '-'}</td>
+        </tr>
+      `;
+    });
+  } catch (err) {
+    showAlert('error', 'Failed to load payouts: ' + err.message);
+  }
+}
+
+function openPayoutModal(id, action) {
+  document.getElementById('payout-id').value = id;
+  document.getElementById('payout-action').value = action;
+  document.getElementById('payout-notes').value = '';
+  document.getElementById('payout-ref').value = '';
+  
+  const title = action === 'approved' ? 'Complete Payout' : 'Reject Payout Request';
+  document.getElementById('payoutModalTitle').innerText = title;
+  
+  const refGroup = document.getElementById('payout-ref-group');
+  if (action === 'approved') {
+    refGroup.style.display = 'block';
+  } else {
+    refGroup.style.display = 'none';
+  }
+  
+  document.getElementById('payoutModal').classList.add('active');
+}
+
+function closePayoutModal() {
+  document.getElementById('payoutModal').classList.remove('active');
+}
+
+async function submitPayoutDecision(e) {
+  e.preventDefault();
+  const id = document.getElementById('payout-id').value;
+  const action = document.getElementById('payout-action').value;
+  const notes = document.getElementById('payout-notes').value.trim();
+  const ref = document.getElementById('payout-ref').value.trim();
+  const btn = document.getElementById('payout-submit-btn');
+  
+  btn.disabled = true; btn.textContent = 'Processing...';
+  
+  try {
+    await fetchAPI(`/withdrawals/${id}/status`, {
+      method: 'PUT',
+      body: {
+        status: action,
+        admin_notes: notes || null,
+        transaction_ref: action === 'approved' && ref ? ref : null
+      }
+    });
+    showAlert('success', 'Withdrawal request updated.');
+    closePayoutModal();
+    loadWithdrawalRequests();
+  } catch (err) {
+    showAlert('error', 'Failed to process payout: ' + err.message);
+  } finally {
+    btn.disabled = false; btn.textContent = 'Submit Decision';
+  }
+}
+
+// Settings Tab
+async function loadSettings() {
+  try {
+    const settings = await fetchAPI('/settings/');
+    document.getElementById('s-commission').value = settings.default_commission || '';
+    document.getElementById('s-min-withdrawal').value = settings.min_withdrawal_amount || '';
+    document.getElementById('s-withdrawal-fee').value = settings.withdrawal_fee || '';
+    document.getElementById('s-currency').value = settings.currency || '';
+    document.getElementById('s-auto-approve').value = settings.auto_approve_vendors || '0';
+    document.getElementById('s-prod-approval').value = settings.product_approval_required || '0';
+  } catch (err) {
+    showAlert('error', 'Failed to load configurations: ' + err.message);
+  }
+}
+
+async function saveSettings(e) {
+  e.preventDefault();
+  const btn = document.getElementById('save-settings-btn');
+  btn.disabled = true; btn.textContent = 'Saving...';
+  
+  const body = {
+    default_commission: document.getElementById('s-commission').value,
+    min_withdrawal_amount: document.getElementById('s-min-withdrawal').value,
+    withdrawal_fee: document.getElementById('s-withdrawal-fee').value,
+    currency: document.getElementById('s-currency').value,
+    auto_approve_vendors: document.getElementById('s-auto-approve').value,
+    product_approval_required: document.getElementById('s-prod-approval').value
+  };
+  
+  try {
+    await fetchAPI('/settings/', {
+      method: 'PUT',
+      body
+    });
+    showAlert('success', 'Configurations saved successfully.');
+    loadSettings();
+  } catch (err) {
+    showAlert('error', 'Failed to save configurations: ' + err.message);
+  } finally {
+    btn.disabled = false; btn.textContent = 'Save Configurations';
+  }
+}
+
+// Init Page
+loadDashboardStats();
+</script>
+</body>
+</html>

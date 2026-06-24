@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Return Center - VMITR CART</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  body {
+    background-color: #f3f4f6;
+  }
+  .return-container {
+    max-width: 750px;
+    margin: 60px auto;
+    padding: 0 20px;
+  }
+  .return-card {
+    background: #ffffff;
+    border-radius: 12px;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+    padding: 40px;
+  }
+  .brand-header {
+    text-align: center;
+    margin-bottom: 30px;
+  }
+  .brand-header h1 {
+    font-size: 28px;
+    font-weight: 800;
+    color: var(--primary);
+    margin: 0 0 6px 0;
+  }
+  .brand-header p {
+    color: #6b7280;
+    font-size: 15px;
+    margin: 0;
+  }
+  .item-row {
+    border-bottom: 1px solid #e5e7eb;
+    padding: 16px 0;
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  .item-row:last-child {
+    border-bottom: none;
+  }
+  .item-check {
+    margin-top: 4px;
+    transform: scale(1.2);
+    cursor: pointer;
+  }
+  .item-details {
+    flex: 1;
+  }
+  .item-title {
+    font-weight: 600;
+    color: #1f2937;
+    margin-bottom: 4px;
+  }
+  .item-meta {
+    font-size: 13px;
+    color: #6b7280;
+  }
+  .item-options {
+    display: flex;
+    gap: 12px;
+    margin-top: 10px;
+  }
+  .options-group {
+    flex: 1;
+  }
+  .options-group label {
+    display: block;
+    font-size: 11px;
+    color: #4b5563;
+    margin-bottom: 3px;
+    text-transform: uppercase;
+    font-weight: 600;
+  }
+  .options-group select {
+    width: 100%;
+    padding: 6px 10px;
+    font-size: 13px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    background-color: #f9fafb;
+  }
+  .success-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background-color: #d1fae5;
+    color: #059669;
+    font-size: 32px;
+    margin-bottom: 20px;
+  }
+</style>
+</head>
+<body>
+
+<div class="return-container">
+  <div class="return-card">
+    <div class="brand-header">
+      <h1>VMITR CART</h1>
+      <h2>Customer Return Center</h2>
+      <p>Initiate a return request for items in your order</p>
+    </div>
+
+    <div id="alert-area"></div>
+
+    <!-- STEP 1: ORDER LOOKUP -->
+    <div id="step-lookup">
+      <form id="lookup-form" onsubmit="handleLookup(event)">
+        <div class="form-group">
+          <label for="order_name">Order Number</label>
+          <input type="text" id="order_name" required placeholder="e.g. #1001" autocomplete="off">
+          <small class="text-muted">Enter the order number from your confirmation email</small>
+        </div>
+        <div class="form-group">
+          <label for="email">Email Address</label>
+          <input type="email" id="email" required placeholder="e.g. customer@example.com" autocomplete="email">
+        </div>
+        <button type="submit" class="btn btn-primary btn-block" id="lookup-btn" style="margin-top:20px;">Find Order</button>
+      </form>
+    </div>
+
+    <!-- STEP 2: ITEM SELECTION -->
+    <div id="step-selection" style="display:none;">
+      <h3 style="margin-bottom:6px; font-weight:600; color:#374151;">Select items to return</h3>
+      <p class="text-muted" style="margin-bottom:20px; font-size:14px;">Choose the products you want to return and specify the reasons.</p>
+      
+      <form id="return-form" onsubmit="handleSubmit(event)">
+        <div id="items-list" style="margin-bottom:24px;"></div>
+        
+        <div style="display:flex; gap:12px; margin-top:24px;">
+          <button type="button" class="btn btn-outline" onclick="backToLookup()">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="submit-btn" style="flex:1;">Submit Return Request</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- STEP 3: CONFIRMATION -->
+    <div id="step-confirmation" style="display:none; text-align:center; padding:20px 0;">
+      <div class="success-badge">✓</div>
+      <h3 style="font-size:20px; font-weight:700; color:#111827; margin-bottom:8px;">Return Request Submitted!</h3>
+      <p style="color:#4b5563; line-height:1.5; margin-bottom:24px; font-size:15px;">
+        Your request has been received and sent to the merchant for review. <br>
+        Once approved, you will receive an email with instructions and a pre-paid Shiprocket shipping label to print and attach to your package.
+      </p>
+      <button class="btn btn-primary" onclick="window.location.reload()">Return to Lookup</button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const API_BASE = 'http://localhost:8000';
+let activeOrder = null;
+
+function showAlert(type, msg) {
+  const area = document.getElementById('alert-area');
+  const alertCls = type === 'success' ? 'alert-success' : 'alert-error';
+  area.innerHTML = `<div class="alert ${alertCls}">${escapeHtml(msg)}</div>`;
+}
+
+function clearAlert() {
+  document.getElementById('alert-area').innerHTML = '';
+}
+
+function escapeHtml(s) {
+  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+async function handleLookup(e) {
+  e.preventDefault();
+  clearAlert();
+  
+  const orderName = document.getElementById('order_name').value.trim();
+  const email = document.getElementById('email').value.trim();
+  const btn = document.getElementById('lookup-btn');
+  
+  btn.disabled = true;
+  btn.textContent = 'Searching...';
+  
+  try {
+    const res = await fetch(`${API_BASE}/api/customer/returns/lookup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ order_name: orderName, email: email })
+    });
+    
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.detail || 'Could not find order. Make sure details are correct.');
+    }
+    
+    if (data.eligible_items.length === 0) {
+      throw new Error('No items in this order are eligible for return (already returned or cancelled).');
+    }
+    
+    activeOrder = data;
+    renderEligibleItems(data.eligible_items);
+    
+    document.getElementById('step-lookup').style.display = 'none';
+    document.getElementById('step-selection').style.display = 'block';
+  } catch (err) {
+    showAlert('error', err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Find Order';
+  }
+}
+
+function renderEligibleItems(items) {
+  const container = document.getElementById('items-list');
+  container.innerHTML = items.map((item, idx) => {
+    // Generate quantity options
+    let qtyOptions = '';
+    for (let i = 1; i <= item.max_returnable_quantity; i++) {
+      qtyOptions += `<option value="${i}">${i}</option>`;
+    }
+    
+    return `
+      <div class="item-row">
+        <input type="checkbox" class="item-check" data-sku="${escapeHtml(item.sku)}" data-order-id="${item.order_id}" onchange="toggleItemInputs(this, ${idx})">
+        <div class="item-details">
+          <div class="item-title">${escapeHtml(item.title)}</div>
+          <div class="item-meta">SKU: ${escapeHtml(item.sku)} | Price: Rs. ${item.price.toFixed(2)}</div>
+          
+          <div class="item-options" id="options-${idx}" style="display:none;">
+            <div class="options-group">
+              <label>Quantity to Return</label>
+              <select class="item-qty" id="qty-${idx}">
+                ${qtyOptions}
+              </select>
+            </div>
+            <div class="options-group" style="flex:2;">
+              <label>Reason for Return</label>
+              <select class="item-reason" id="reason-${idx}">
+                <option value="Defective/Damaged">Defective/Damaged</option>
+                <option value="Wrong Item Sent">Wrong Item Sent</option>
+                <option value="Item Not as Described">Item Not as Described</option>
+                <option value="No Longer Needed">No Longer Needed</option>
+                <option value="Size/Fit Issue">Size/Fit Issue</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function toggleItemInputs(chk, idx) {
+  const optionsDiv = document.getElementById(`options-${idx}`);
+  if (chk.checked) {
+    optionsDiv.style.display = 'flex';
+  } else {
+    optionsDiv.style.display = 'none';
+  }
+}
+
+function backToLookup() {
+  activeOrder = null;
+  document.getElementById('step-selection').style.display = 'none';
+  document.getElementById('step-lookup').style.display = 'block';
+}
+
+async function handleSubmit(e) {
+  e.preventDefault();
+  clearAlert();
+  
+  const checkboxes = document.querySelectorAll('.item-check:checked');
+  if (checkboxes.length === 0) {
+    showAlert('error', 'Please select at least one item to return.');
+    return;
+  }
+  
+  const btn = document.getElementById('submit-btn');
+  btn.disabled = true;
+  btn.textContent = 'Submitting...';
+  
+  try {
+    // We group by order_id. If items belong to different order partitions (due to vendor split),
+    // we make separate submit calls.
+    const submissions = {};
+    
+    checkboxes.forEach(chk => {
+      const orderId = parseInt(chk.getAttribute('data-order-id'));
+      const sku = chk.getAttribute('data-sku');
+      
+      // Find the index of this checkbox to get its quantity and reason inputs
+      const row = chk.closest('.item-row');
+      const qtySelect = row.querySelector('.item-qty');
+      const reasonSelect = row.querySelector('.item-reason');
+      
+      const qty = parseInt(qtySelect.value);
+      const reason = reasonSelect.value;
+      
+      if (!submissions[orderId]) {
+        submissions[orderId] = [];
+      }
+      submissions[orderId].push({ sku, quantity: qty, reason });
+    });
+    
+    // Send API requests for each order group
+    for (const [orderId, items] of Object.entries(submissions)) {
+      const res = await fetch(`${API_BASE}/api/customer/returns/submit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ order_id: parseInt(orderId), items })
+      });
+      
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.detail || 'Failed to submit return request.');
+      }
+    }
+    
+    document.getElementById('step-selection').style.display = 'none';
+    document.getElementById('step-confirmation').style.display = 'block';
+  } catch (err) {
+    showAlert('error', err.message);
+    btn.disabled = false;
+    btn.textContent = 'Submit Return Request';
+  }
+}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vendor Registration - VMITR CART</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+.reg-page { min-height:100vh; background:linear-gradient(135deg,var(--green-dark) 0%,var(--green) 100%); padding:40px 20px; }
+.reg-container { max-width:640px; margin:0 auto; }
+.reg-header { text-align:center; margin-bottom:32px; }
+.reg-header h1 { color:var(--white); font-size:28px; font-weight:700; }
+.reg-header p { color:rgba(255,255,255,0.7); font-size:15px; margin-top:6px; }
+.progress-bar { display:flex; align-items:center; justify-content:center; margin-bottom:28px; }
+.progress-step { width:40px; height:40px; border-radius:50%; font-size:14px; font-weight:700; border:2px solid rgba(255,255,255,0.3); color:rgba(255,255,255,0.5); background:transparent; flex-shrink:0; display:flex; align-items:center; justify-content:center; transition:all .3s; }
+.progress-step.active { border-color:var(--orange); background:var(--orange); color:#fff; }
+.progress-step.done { border-color:var(--success); background:var(--success); color:#fff; }
+.progress-line { flex:1; height:2px; background:rgba(255,255,255,0.2); max-width:80px; transition:background .3s; }
+.progress-line.done { background:var(--success); }
+.reg-card { background:var(--white); border-radius:var(--radius-lg); box-shadow:var(--shadow-lg); padding:40px 36px; }
+.step-title { font-size:20px; font-weight:700; color:var(--green); margin-bottom:4px; }
+.step-subtitle { font-size:14px; color:var(--text-muted); margin-bottom:24px; }
+.field-row { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+.form-actions { display:flex; gap:12px; margin-top:28px; justify-content:flex-end; }
+.btn-back { background:var(--white); border:1.5px solid var(--border); color:var(--text-secondary); padding:10px 22px; border-radius:var(--radius-sm); font-size:14px; font-weight:600; cursor:pointer; transition:all .2s; }
+.btn-back:hover { border-color:var(--text-muted); color:var(--text); }
+.review-section { background:var(--cream); border-radius:var(--radius); padding:20px 24px; margin-bottom:20px; }
+.review-section h3 { font-size:14px; text-transform:uppercase; letter-spacing:.5px; color:var(--green); margin-bottom:12px; font-weight:700; }
+.review-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px 24px; }
+.review-item { padding:6px 0; }
+.review-label { font-size:12px; color:var(--text-muted); font-weight:500; }
+.review-value { font-size:14px; color:var(--text); font-weight:600; }
+.reg-footer { text-align:center; margin-top:20px; font-size:13px; color:rgba(255,255,255,.6); }
+.reg-footer a { color:#fff; font-weight:600; }
+@media(max-width:768px) { .reg-card{padding:28px 20px;} .field-row,.review-grid{grid-template-columns:1fr;} }
+</style>
+</head>
+<body class="reg-page">
+<div class="reg-container">
+  <div class="reg-header">
+    <h1>Sell on VMITR CART</h1>
+    <p>Register as a vendor to start selling your products</p>
+  </div>
+  <div class="progress-bar" id="progress-bar">
+    <div class="progress-step active" id="ps1">1</div>
+    <div class="progress-line" id="pl1"></div>
+    <div class="progress-step" id="ps2">2</div>
+    <div class="progress-line" id="pl2"></div>
+    <div class="progress-step" id="ps3">3</div>
+    <div class="progress-line" id="pl3"></div>
+    <div class="progress-step" id="ps4">4</div>
+  </div>
+  <div id="alert-area"></div>
+  <div class="reg-card" id="step-container"></div>
+  <div class="reg-footer">Already have an account? <a href="login.html">Sign in here</a></div>
+</div>
+<script src="assets/app.js"></script>
+<script>
+if (isLoggedIn()) window.location.replace('dashboard.html');
+
+let step = 1;
+const data = { email:'', shop_name:'', owner_name:'', phone:'', password:'',
+  business_name:'', gst_number:'', pan_number:'', business_type:'', business_address:'', city:'', state:'', zip:'', country:'India',
+  bank_account_name:'', bank_account_number:'', bank_name:'', bank_branch:'', bank_ifsc:'', bank_account_type:'savings', upi_id:'' };
+
+function updateProgress() {
+  for (let i = 1; i <= 4; i++) {
+    const ps = document.getElementById('ps' + i);
+    ps.className = 'progress-step';
+    if (i < step) { ps.className += ' done'; ps.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle;"><polyline points="20 6 9 17 4 12"></polyline></svg>'; }
+    else if (i === step) { ps.className += ' active'; ps.textContent = i; }
+    else { ps.textContent = i; }
+    if (i < 4) {
+      const pl = document.getElementById('pl' + i);
+      pl.className = 'progress-line' + (i < step ? ' done' : '');
+    }
+  }
+}
+
+function renderStep() {
+  updateProgress();
+  const c = document.getElementById('step-container');
+  if (step === 1) c.innerHTML = `
+    <div class="step-title">Create Your Account</div>
+    <div class="step-subtitle">Enter your basic details to get started</div>
+    <div class="field-row">
+      <div class="form-group"><label>Full Name *</label><input type="text" id="owner_name" value="${esc(data.owner_name)}" placeholder="Enter your full name"></div>
+      <div class="form-group"><label>Shop Name *</label><input type="text" id="shop_name" value="${esc(data.shop_name)}" placeholder="Your shop / brand name"></div>
+    </div>
+    <div class="form-group"><label>Email Address *</label><input type="email" id="email" value="${esc(data.email)}" placeholder="your@email.com"></div>
+    <div class="form-group"><label>Phone Number *</label><input type="tel" id="phone" value="${esc(data.phone)}" placeholder="+91 9876543210"></div>
+    <div class="field-row">
+      <div class="form-group"><label>Password *</label><input type="password" id="password" placeholder="Min 8 characters"><small>Minimum 8 characters</small></div>
+      <div class="form-group"><label>Confirm Password *</label><input type="password" id="confirm_password" placeholder="Re-enter password"></div>
+    </div>
+    <div class="form-actions"><button class="btn btn-primary" onclick="step1Next()">Continue &rarr;</button></div>`;
+  else if (step === 2) c.innerHTML = `
+    <div class="step-title">Business Details</div>
+    <div class="step-subtitle">Tell us about your business for verification</div>
+    <div class="form-group"><label>Business Name *</label><input type="text" id="business_name" value="${esc(data.business_name)}" placeholder="Registered business name"></div>
+    <div class="field-row">
+      <div class="form-group"><label>Business Type *</label>
+        <select id="business_type">
+          <option value="">Select type</option>
+          ${['Individual','Proprietorship','Partnership','LLP','Private Ltd','Public Ltd'].map(t=>`<option value="${t}"${data.business_type===t?' selected':''}>${t}</option>`).join('')}
+        </select>
+      </div>
+      <div class="form-group"><label>GST Number *</label><input type="text" id="gst_number" value="${esc(data.gst_number)}" placeholder="e.g., 22AAAAA0000A1Z5" oninput="this.value=this.value.toUpperCase()" maxlength="15"></div>
+    </div>
+    <div class="form-group"><label>PAN Number *</label><input type="text" id="pan_number" value="${esc(data.pan_number)}" placeholder="e.g., ABCDE1234F" oninput="this.value=this.value.toUpperCase()" maxlength="10"></div>
+    <div class="form-group"><label>Business Address *</label><textarea id="business_address" rows="3" placeholder="Full business address">${esc(data.business_address)}</textarea></div>
+    <div class="field-row">
+      <div class="form-group"><label>City *</label><input type="text" id="city" value="${esc(data.city)}" placeholder="City"></div>
+      <div class="form-group"><label>State *</label><input type="text" id="state" value="${esc(data.state)}" placeholder="State"></div>
+    </div>
+    <div class="field-row">
+      <div class="form-group"><label>PIN Code *</label><input type="text" id="zip" value="${esc(data.zip)}" placeholder="6-digit PIN" maxlength="6"></div>
+      <div class="form-group"><label>Country</label><input type="text" id="country" value="${esc(data.country)}"></div>
+    </div>
+    <div class="form-actions">
+      <button class="btn-back" onclick="step--; renderStep()">&larr; Back</button>
+      <button class="btn btn-primary" onclick="step2Next()">Continue &rarr;</button>
+    </div>`;
+  else if (step === 3) c.innerHTML = `
+    <div class="step-title">Bank Details</div>
+    <div class="step-subtitle">Where should we send your payments?</div>
+    <div class="field-row">
+      <div class="form-group"><label>Account Holder Name *</label><input type="text" id="bank_account_name" value="${esc(data.bank_account_name)}" placeholder="Name as per bank records"></div>
+      <div class="form-group"><label>Account Number *</label><input type="text" id="bank_account_number" value="${esc(data.bank_account_number)}" placeholder="9-18 digit number" inputmode="numeric"></div>
+    </div>
+    <div class="field-row">
+      <div class="form-group"><label>Bank Name *</label><input type="text" id="bank_name" value="${esc(data.bank_name)}" placeholder="e.g., State Bank of India"></div>
+      <div class="form-group"><label>Branch</label><input type="text" id="bank_branch" value="${esc(data.bank_branch)}" placeholder="Branch name"></div>
+    </div>
+    <div class="field-row">
+      <div class="form-group"><label>IFSC Code *</label><input type="text" id="bank_ifsc" value="${esc(data.bank_ifsc)}" placeholder="e.g., SBIN0001234" oninput="this.value=this.value.toUpperCase()" maxlength="11"></div>
+      <div class="form-group"><label>Account Type *</label>
+        <select id="bank_account_type">
+          <option value="savings"${data.bank_account_type==='savings'?' selected':''}>Savings</option>
+          <option value="current"${data.bank_account_type==='current'?' selected':''}>Current</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group"><label>UPI ID (optional)</label><input type="text" id="upi_id" value="${esc(data.upi_id)}" placeholder="yourname@upi"></div>
+    <div class="form-actions">
+      <button class="btn-back" onclick="step--; renderStep()">&larr; Back</button>
+      <button class="btn btn-primary" onclick="step3Next()">Review &rarr;</button>
+    </div>`;
+  else if (step === 4) {
+    const acc = data.bank_account_number;
+    const masked = acc.length > 8 ? acc.slice(0,4) + '****' + acc.slice(-4) : '****';
+    c.innerHTML = `
+    <div class="step-title">Review &amp; Submit</div>
+    <div class="step-subtitle">Please verify all details before submitting</div>
+    <div class="review-section">
+      <h3>Account Information</h3>
+      <div class="review-grid">
+        <div class="review-item"><div class="review-label">Full Name</div><div class="review-value">${esc(data.owner_name)}</div></div>
+        <div class="review-item"><div class="review-label">Shop Name</div><div class="review-value">${esc(data.shop_name)}</div></div>
+        <div class="review-item"><div class="review-label">Email</div><div class="review-value">${esc(data.email)}</div></div>
+        <div class="review-item"><div class="review-label">Phone</div><div class="review-value">${esc(data.phone)}</div></div>
+      </div>
+    </div>
+    <div class="review-section">
+      <h3>Business Details</h3>
+      <div class="review-grid">
+        <div class="review-item"><div class="review-label">Business Name</div><div class="review-value">${esc(data.business_name)}</div></div>
+        <div class="review-item"><div class="review-label">Business Type</div><div class="review-value">${esc(data.business_type)}</div></div>
+        <div class="review-item"><div class="review-label">GST Number</div><div class="review-value">${esc(data.gst_number)}</div></div>
+        <div class="review-item"><div class="review-label">PAN Number</div><div class="review-value">${esc(data.pan_number)}</div></div>
+        <div class="review-item" style="grid-column:1/-1"><div class="review-label">Address</div><div class="review-value">${esc(data.business_address)}, ${esc(data.city)}, ${esc(data.state)} - ${esc(data.zip)}, ${esc(data.country)}</div></div>
+      </div>
+    </div>
+    <div class="review-section">
+      <h3>Bank Details</h3>
+      <div class="review-grid">
+        <div class="review-item"><div class="review-label">Account Holder</div><div class="review-value">${esc(data.bank_account_name)}</div></div>
+        <div class="review-item"><div class="review-label">Account Number</div><div class="review-value">${masked}</div></div>
+        <div class="review-item"><div class="review-label">Bank</div><div class="review-value">${esc(data.bank_name)}${data.bank_branch ? ', ' + esc(data.bank_branch) : ''}</div></div>
+        <div class="review-item"><div class="review-label">IFSC Code</div><div class="review-value">${esc(data.bank_ifsc)}</div></div>
+        <div class="review-item"><div class="review-label">Account Type</div><div class="review-value">${data.bank_account_type.charAt(0).toUpperCase() + data.bank_account_type.slice(1)}</div></div>
+        <div class="review-item"><div class="review-label">UPI ID</div><div class="review-value">${esc(data.upi_id) || '\u2014'}</div></div>
+      </div>
+    </div>
+    <div class="form-checkbox" style="margin-top:12px;">
+      <input type="checkbox" id="terms">
+      <label for="terms">I agree to the terms and conditions and confirm all information provided is accurate.</label>
+    </div>
+    <div class="form-actions">
+      <button class="btn-back" onclick="step--; renderStep()">&larr; Back</button>
+      <button class="btn btn-primary btn-lg" onclick="doSubmit()">Submit Registration</button>
+    </div>`;
+  }
+}
+
+function val(id) { return (document.getElementById(id) || {}).value || ''; }
+function err(msg) { showAlert('error', msg); return false; }
+
+function step1Next() {
+  data.owner_name = val('owner_name').trim();
+  data.shop_name = val('shop_name').trim();
+  data.email = val('email').trim();
+  data.phone = val('phone').trim();
+  const pw = val('password');
+  const cpw = val('confirm_password');
+  if (!data.owner_name) return err('Full name is required.');
+  if (!data.shop_name) return err('Shop name is required.');
+  if (!data.email || !/\S+@\S+\.\S+/.test(data.email)) return err('Valid email is required.');
+  if (!data.phone || data.phone.length < 7) return err('Valid phone number is required.');
+  if (!pw || pw.length < 8) return err('Password must be at least 8 characters.');
+  if (pw !== cpw) return err('Passwords do not match.');
+  data.password = pw;
+  step = 2; renderStep();
+}
+
+function step2Next() {
+  data.business_name = val('business_name').trim();
+  data.business_type = val('business_type');
+  data.gst_number = val('gst_number').trim();
+  data.pan_number = val('pan_number').trim();
+  data.business_address = val('business_address').trim();
+  data.city = val('city').trim();
+  data.state = val('state').trim();
+  data.zip = val('zip').trim();
+  data.country = val('country').trim() || 'India';
+  if (!data.business_name) return err('Business name is required.');
+  if (!data.business_type) return err('Please select a business type.');
+  if (!data.gst_number || !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/.test(data.gst_number)) return err('Please enter a valid GST number.');
+  if (!data.pan_number || !/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(data.pan_number)) return err('Please enter a valid PAN number.');
+  if (!data.business_address) return err('Business address is required.');
+  if (!data.city) return err('City is required.');
+  if (!data.state) return err('State is required.');
+  if (!data.zip || !/^[0-9]{6}$/.test(data.zip)) return err('Please enter a valid 6-digit PIN code.');
+  step = 3; renderStep();
+}
+
+function step3Next() {
+  data.bank_account_name = val('bank_account_name').trim();
+  data.bank_account_number = val('bank_account_number').trim();
+  data.bank_name = val('bank_name').trim();
+  data.bank_branch = val('bank_branch').trim();
+  data.bank_ifsc = val('bank_ifsc').trim();
+  data.bank_account_type = val('bank_account_type') || 'savings';
+  data.upi_id = val('upi_id').trim();
+  if (!data.bank_account_name) return err('Account holder name is required.');
+  if (!data.bank_account_number || !/^[0-9]{9,18}$/.test(data.bank_account_number)) return err('Valid bank account number is required.');
+  if (!data.bank_name) return err('Bank name is required.');
+  if (!data.bank_ifsc || !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(data.bank_ifsc)) return err('Valid IFSC code is required.');
+  step = 4; renderStep();
+}
+
+async function doSubmit() {
+  if (!document.getElementById('terms').checked) return err('Please accept the terms and conditions.');
+  const btn = document.querySelector('.btn-primary.btn-lg');
+  btn.disabled = true; btn.textContent = 'Submitting...';
+  try {
+    await API.post('/api/vendor/auth/register', {
+      email: data.email, password: data.password,
+      shop_name: data.shop_name, owner_name: data.owner_name, phone: data.phone,
+      business_name: data.business_name, business_type: data.business_type,
+      gst_number: data.gst_number, pan_number: data.pan_number,
+      business_address: data.business_address, business_city: data.city,
+      business_state: data.state, business_zip: data.zip, business_country: data.country,
+      bank_account_name: data.bank_account_name, bank_account_number: data.bank_account_number,
+      bank_name: data.bank_name, bank_branch: data.bank_branch,
+      bank_ifsc: data.bank_ifsc, bank_account_type: data.bank_account_type, upi_id: data.upi_id,
+    });
+    window.location.href = 'login.html?registered=1';
+  } catch (err) {
+    showAlert('error', err.message || 'Registration failed. Please try again.');
+    btn.disabled = false; btn.textContent = 'Submit Registration';
+  }
+}
+
+renderStep();
+</script>
+</body>
+</html>

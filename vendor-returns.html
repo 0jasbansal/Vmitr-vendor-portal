@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Returns - VMITR CART Vendor Portal</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div id="navbar"></div>
+<div class="container">
+  <div class="page-header">
+    <h1>Returns &amp; Refunds</h1>
+    <p>Manage customer return requests for your products</p>
+  </div>
+  <div id="alert-area"></div>
+
+  <div class="stats-grid">
+    <div class="stat-card sc-blue"><div class="stat-label">Total Returns</div><div class="stat-value" id="stat-total">-</div></div>
+    <div class="stat-card sc-orange"><div class="stat-label">Requested</div><div class="stat-value" id="stat-requested">-</div></div>
+    <div class="stat-card sc-green"><div class="stat-label">Approved</div><div class="stat-value" id="stat-approved">-</div></div>
+    <div class="stat-card sc-purple"><div class="stat-label">Rejected</div><div class="stat-value" id="stat-rejected">-</div></div>
+  </div>
+
+  <div class="card">
+    <div class="export-bar">
+      <h2>Return Requests</h2>
+      <div class="filter-bar" style="margin-bottom:0;">
+        <button class="btn btn-sm btn-primary" onclick="setFilter('')">All</button>
+        <button class="btn btn-sm btn-outline" onclick="setFilter('requested')">Requested</button>
+        <button class="btn btn-sm btn-outline" onclick="setFilter('approved')">Approved</button>
+        <button class="btn btn-sm btn-outline" onclick="setFilter('rejected')">Rejected</button>
+        <button class="btn btn-sm btn-outline" onclick="setFilter('refunded')">Refunded</button>
+      </div>
+    </div>
+    <div id="returns-table"></div>
+  </div>
+
+  <div id="return-detail" style="display:none;">
+    <div class="card">
+      <div class="export-bar">
+        <h2 id="rd-title">Return Request</h2>
+        <button class="btn btn-outline" onclick="document.getElementById('return-detail').style.display='none';document.getElementById('returns-table').style.display='block';">Back</button>
+      </div>
+      <div id="rd-content"></div>
+    </div>
+  </div>
+</div>
+
+<script src="assets/app.js"></script>
+<script>
+if (!requireLogin()) throw '';
+
+(async () => {
+  await renderNav('vendor-returns.html');
+
+  const vendor = await fetchVendor();
+  if (!vendor) return;
+  const vendorId = vendor.id;
+  let currentFilter = '';
+
+  async function getReturns() {
+    const data = await API.get('/api/vendor/returns/');
+    return Array.isArray(data) ? data : [];
+  }
+
+  window.setFilter = function (f) {
+    currentFilter = f;
+    renderReturns();
+  };
+
+  async function renderReturns() {
+    const returns = await getReturns();
+    document.getElementById('stat-total').textContent = returns.length;
+    document.getElementById('stat-requested').textContent = returns.filter(r => r.status === 'requested').length;
+    document.getElementById('stat-approved').textContent = returns.filter(r => r.status === 'approved').length;
+    document.getElementById('stat-rejected').textContent = returns.filter(r => r.status === 'rejected').length;
+
+    const filtered = returns.filter(r => !currentFilter || r.status === currentFilter);
+    if (filtered.length === 0) {
+      document.getElementById('returns-table').innerHTML = '<p class="text-muted">No return requests found.</p>';
+      return;
+    }
+    document.getElementById('returns-table').innerHTML = `<div class="table-responsive"><table class="data-table">
+      <thead><tr><th>#</th><th>Order</th><th>Product</th><th>Customer</th><th>Reason</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>${filtered.sort((a, b) => b.id - a.id).map(r => `<tr>
+        <td>#${r.id}</td>
+        <td>
+          <strong>${esc(r.order_name)}</strong>
+          ${r.shiprocket_awb ? `<div style="font-size:11px; margin-top:2px;"><span style="color:#4b5563;">AWB:</span> <strong style="color:var(--primary);">${esc(r.shiprocket_awb)}</strong></div>` : ''}
+        </td>
+        <td>
+          <div>${esc(r.product_title || '-')}</div>
+          ${r.sku ? `<small class="text-muted" style="display:block;margin-top:2px;">SKU: ${esc(r.sku)} (Qty: ${r.quantity || 1})</small>` : ''}
+        </td>
+        <td><div>${esc(r.customer_name)}</div><small class="text-muted">${esc(r.customer_email)}</small></td>
+        <td style="max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(r.reason)}">${esc(r.reason)}</td>
+        <td>${fmtDate(r.requested_at)}</td>
+        <td>
+          ${statusBadge(r.status)}
+          ${r.shiprocket_label_url ? `<div style="margin-top:4px;"><a href="${esc(r.shiprocket_label_url)}" target="_blank" style="font-size:11px; color:var(--primary); text-decoration:underline; font-weight:500;">Label PDF</a></div>` : ''}
+        </td>
+        <td>
+          <button class="btn btn-sm btn-link" onclick="viewReturn(${r.id})">View</button>
+          ${r.status === 'requested' ? `<button class="btn btn-sm btn-link" style="color:var(--success);" onclick="updateReturn(${r.id},'approved')">Approve</button><button class="btn btn-sm btn-link" style="color:var(--danger);" onclick="updateReturn(${r.id},'rejected')">Reject</button>` : ''}
+          ${r.status === 'approved' ? `<button class="btn btn-sm btn-link" onclick="updateReturn(${r.id},'received')">Mark Received</button>` : ''}
+          ${r.status === 'received' ? `<button class="btn btn-sm btn-link" style="color:var(--success);" onclick="updateReturn(${r.id},'refunded')">Mark Refunded</button>` : ''}
+        </td>
+      </tr>`).join('')}</tbody>
+    </table></div>`;
+  }
+
+  window.viewReturn = async function (id) {
+    const r = await API.get('/api/vendor/returns/' + id);
+    if (!r) return;
+    document.getElementById('returns-table').style.display = 'none';
+    document.getElementById('return-detail').style.display = 'block';
+    document.getElementById('rd-title').textContent = 'Return Request #' + r.id;
+    
+    let srSection = '';
+    if (r.shiprocket_awb) {
+      srSection = `
+        <div style="margin-top:24px; padding-top:20px; border-top:1px solid #e5e7eb;">
+          <h3 style="margin-bottom:12px; font-size:16px; color:#374151; font-weight:600;">Shiprocket Reverse Logistics</h3>
+          <table class="info-table">
+            <tr><td>AWB Tracking Number</td><td><strong>${esc(r.shiprocket_awb)}</strong></td></tr>
+            <tr><td>Courier Status</td><td>${statusBadge(r.shiprocket_status || 'Created')}</td></tr>
+            ${r.shiprocket_label_url ? `<tr><td>Shipping Label</td><td><a href="${esc(r.shiprocket_label_url)}" target="_blank" class="btn btn-sm btn-outline" style="text-decoration:none; display:inline-block; margin-top:4px;">View / Print Label</a></td></tr>` : ''}
+            ${r.shiprocket_order_id ? `<tr><td>Shiprocket Order ID</td><td>${esc(r.shiprocket_order_id)}</td></tr>` : ''}
+          </table>
+        </div>
+      `;
+    }
+
+    document.getElementById('rd-content').innerHTML = `
+      <table class="info-table">
+        <tr><td>Order</td><td>${esc(r.order_name)}</td></tr>
+        <tr><td>Product</td><td>${esc(r.product_title || '-')} ${r.sku ? `(SKU: ${esc(r.sku)})` : ''}</td></tr>
+        <tr><td>Quantity</td><td>${r.quantity || 1}</td></tr>
+        <tr><td>Customer</td><td>${esc(r.customer_name)} &lt;${esc(r.customer_email)}&gt;</td></tr>
+        <tr><td>Return Reason</td><td>${esc(r.reason)}</td></tr>
+        <tr><td>Status</td><td>${statusBadge(r.status)}</td></tr>
+        <tr><td>Requested On</td><td>${fmtDate(r.requested_at)}</td></tr>
+        ${r.admin_notes ? `<tr><td>Admin Notes</td><td>${esc(r.admin_notes)}</td></tr>` : ''}
+      </table>
+      
+      ${srSection}
+
+      ${r.status === 'requested' ? `
+      <div style="margin-top:20px;display:flex;gap:12px;">
+        <button class="btn btn-success" onclick="updateReturn(${r.id},'approved')">Approve Return</button>
+        <button class="btn btn-danger" onclick="updateReturn(${r.id},'rejected')">Reject Return</button>
+      </div>` : ''}
+      ${r.status === 'approved' ? `<div style="margin-top:20px;"><button class="btn btn-secondary" onclick="updateReturn(${r.id},'received')">Mark as Received</button></div>` : ''}
+      ${r.status === 'received' ? `<div style="margin-top:20px;"><button class="btn btn-success" onclick="updateReturn(${r.id},'refunded')">Mark as Refunded</button></div>` : ''}
+    `;
+  };
+
+  window.updateReturn = async function (id, newStatus) {
+    await API.put('/api/vendor/returns/' + id + '/status?new_status=' + newStatus);
+    showAlert('success', 'Return status updated to: ' + newStatus);
+    document.getElementById('return-detail').style.display = 'none';
+    document.getElementById('returns-table').style.display = 'block';
+    await renderReturns();
+  };
+
+  renderReturns();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard - VMITR CART Vendor Portal</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+.hero-greeting{font-size:28px;font-weight:700;color:var(--green);margin-bottom:4px;}
+.hero-sub{color:var(--text-muted);font-size:15px;}
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:28px;}
+.kpi-card{background:var(--white);border-radius:var(--radius);border:1px solid var(--border-light);padding:24px;display:flex;align-items:flex-start;gap:16px;transition:box-shadow .2s,transform .15s;position:relative;overflow:hidden;}
+.kpi-card:hover{box-shadow:var(--shadow);transform:translateY(-1px);}
+.kpi-card::after{content:'';position:absolute;top:0;left:0;width:4px;height:100%;}
+.kpi-card.kpi-revenue::after{background:var(--orange);}
+.kpi-card.kpi-pending::after{background:#f59e0b;}
+.kpi-card.kpi-products::after{background:var(--green);}
+.kpi-card.kpi-balance::after{background:#6366f1;}
+.kpi-icon{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;}
+.kpi-revenue .kpi-icon{background:var(--orange-light);color:var(--orange);}
+.kpi-pending .kpi-icon{background:#fef3c7;color:#d97706;}
+.kpi-products .kpi-icon{background:var(--success-bg);color:var(--success);}
+.kpi-balance .kpi-icon{background:#ede9fe;color:#6366f1;}
+.kpi-info{flex:1;}
+.kpi-value{font-size:26px;font-weight:700;color:var(--text);line-height:1.2;}
+.kpi-label{font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--text-muted);font-weight:600;margin-top:2px;}
+.kpi-change{font-size:12px;margin-top:6px;display:flex;align-items:center;gap:4px;}
+.kpi-change.up{color:#16a34a;}
+.dashboard-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:28px;}
+.dashboard-grid-full{grid-column:1/-1;}
+.section-title{font-size:16px;font-weight:700;color:var(--green);margin-bottom:16px;display:flex;align-items:center;gap:8px;}
+.section-title .count{font-size:12px;background:var(--orange-light);color:var(--orange);padding:2px 10px;border-radius:12px;font-weight:600;}
+.order-row{display:flex;align-items:center;padding:12px 0;border-bottom:1px solid var(--border-light);gap:12px;}
+.order-row:last-child{border-bottom:none;}
+.order-id{font-weight:700;font-size:14px;color:var(--text);min-width:80px;}
+.order-customer{flex:1;font-size:13px;color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.order-amount{font-weight:700;font-size:14px;min-width:90px;text-align:right;}
+.notif-row{display:flex;align-items:flex-start;gap:12px;padding:10px 0;border-bottom:1px solid var(--border-light);}
+.notif-row:last-child{border-bottom:none;}
+.notif-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;margin-top:5px;}
+.notif-dot.unread{background:var(--orange);}
+.notif-dot.read{background:var(--border);}
+.notif-content{flex:1;}
+.notif-title-text{font-size:13px;font-weight:600;color:var(--text);}
+.notif-msg{font-size:12px;color:var(--text-muted);margin-top:2px;}
+.notif-time-text{font-size:11px;color:var(--text-muted);margin-top:4px;}
+.low-stock-row{display:flex;align-items:center;padding:10px 0;gap:12px;border-bottom:1px solid var(--border-light);}
+.low-stock-row:last-child{border-bottom:none;}
+.stock-bar-wrap{width:80px;height:6px;background:var(--border-light);border-radius:3px;overflow:hidden;}
+.stock-bar{height:100%;border-radius:3px;transition:width .3s;}
+.stock-bar.danger{background:var(--danger);}
+.stock-bar.warning{background:#f59e0b;}
+.quick-actions-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.quick-action-btn{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--radius);border:1px solid var(--border-light);background:var(--white);text-decoration:none;color:var(--text);font-weight:600;font-size:13px;transition:all .2s ease;}
+.quick-action-btn:hover{border-color:var(--orange);background:var(--orange-light);transform:translateY(-2px);box-shadow:var(--shadow-sm);}
+.qa-icon-wrapper{width:32px;height:32px;border-radius:6px;background:var(--orange-light);color:var(--orange);display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .2s ease;}
+.quick-action-btn:hover .qa-icon-wrapper{background:var(--orange);color:var(--white);}
+@media(max-width:1024px){.kpi-row{grid-template-columns:repeat(2,1fr);}.dashboard-grid{grid-template-columns:1fr;}}
+@media(max-width:640px){.kpi-row{grid-template-columns:1fr;}.hero-greeting{font-size:22px;}}
+</style>
+</head>
+<body>
+<div id="navbar"></div>
+<div class="container" id="main-content">
+  <p class="text-muted" style="text-align:center;padding:40px;">Loading dashboard...</p>
+</div>
+<script src="assets/app.js"></script>
+<script>
+if (!requireLogin()) throw '';
+(async function() {
+  try {
+    const vendor = await fetchVendor();
+    if (!vendor) { logout(); return; }
+    await renderNav('dashboard.html');
+
+  const stats = await API.get('/api/vendor/dashboard/stats');
+  const allOrders = await API.get('/api/vendor/orders/');
+  const allProducts = await API.get('/api/vendor/products/');
+
+  const pendingOrders = stats.pending_orders;
+  const activeProducts = stats.active_products;
+  const deliveredOrders = stats.delivered_orders;
+  const shippedOrders = stats.shipped_orders;
+  const unreadNotifs = stats.unread_notifications;
+
+  const notifications = stats.notifications || [];
+  const lowStock = stats.low_stock || [];
+  const revenue30d = stats.revenue_30d;
+  const revenue7d = stats.revenue_7d;
+  const revenueToday = stats.revenue_today;
+  const ordersToday = stats.orders_today;
+
+  const balance = {
+    total_revenue: stats.total_revenue,
+    total_commission: stats.total_commission,
+    available: Math.max(0, stats.total_revenue - stats.total_commission - 0),
+    paid_out: 0,
+  };
+
+  const recentOrders = [...allOrders].sort((a,b)=>b.ordered_at.localeCompare(a.ordered_at)).slice(0,10);
+  const recentNotifs = [...notifications].sort((a,b)=>b.created_at.localeCompare(a.created_at)).slice(0,8);
+  const recentProducts = [...allProducts].sort((a,b)=>b.created_at.localeCompare(a.created_at)).slice(0,5);
+
+  const orderStatusCounts = {pending:0,processing:0,shipped:0,delivered:0,cancelled:0};
+  allOrders.forEach(o => { const s = o.status || 'pending'; if (orderStatusCounts[s] !== undefined) orderStatusCounts[s]++; });
+
+  const now = new Date();
+  const chartLabels = [], chartRevenue = [], chartOrderCount = [];
+  const validOrders = allOrders.filter(o => !['cancelled','refunded'].includes(o.status));
+  for (let i = 29; i >= 0; i--) {
+    const d = new Date(now - i * 864e5);
+    const dayStr = d.toISOString().split('T')[0];
+    chartLabels.push(d.toLocaleDateString('en-IN', {day:'2-digit',month:'short'}));
+    const dayOrders = validOrders.filter(o => o.ordered_at.startsWith(dayStr));
+    chartRevenue.push(dayOrders.reduce((s,o)=>s+o.total_price,0));
+    chartOrderCount.push(dayOrders.length);
+  }
+
+  const today = new Date().toLocaleDateString('en-IN', {weekday:'short',day:'2-digit',month:'long',year:'numeric'});
+
+  document.getElementById('main-content').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:16px;margin-bottom:28px;">
+      <div>
+        <div class="hero-greeting">Welcome back, ${esc(vendor.owner_name.split(' ')[0])}!</div>
+        <div class="hero-sub">${esc(vendor.shop_name)} &mdash; Here's your store at a glance &middot; ${today}</div>
+      </div>
+      ${(vendor.status || 'pending') !== 'approved' ? `<div class="alert alert-warning" style="margin:0;"><strong>Account ${(vendor.status || 'pending').charAt(0).toUpperCase()+(vendor.status || 'pending').slice(1)}</strong> &mdash; Awaiting admin approval.</div>` : ''}
+    </div>
+
+    ${unreadNotifs > 0 ? `
+    <div class="alert alert-warning" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+      <span><strong>${unreadNotifs} unread notification${unreadNotifs > 1 ? 's' : ''}</strong> &mdash; You have new updates</span>
+      <button onclick="markAllRead()" class="btn btn-sm btn-outline">Mark All Read</button>
+    </div>` : ''}
+
+    <div class="kpi-row">
+      <div class="kpi-card kpi-revenue">
+        <div class="kpi-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12M6 8h12M6 13h8.5c2.5 0 4.5-2 4.5-4.5S17 4 14.5 4H6M9 13l9 9"/></svg>
+        </div>
+        <div class="kpi-info">
+          <div class="kpi-value">${fmtCurrency(balance.total_revenue)}</div>
+          <div class="kpi-label">Total Revenue</div>
+          <div class="kpi-change ${revenue7d > 0 ? 'up' : ''}">${revenue7d > 0 ? '+' + fmtCurrency(revenue7d) + ' this week' : 'No sales this week'}</div>
+        </div>
+      </div>
+      <div class="kpi-card kpi-pending">
+        <div class="kpi-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+        </div>
+        <div class="kpi-info">
+          <div class="kpi-value">${pendingOrders}</div>
+          <div class="kpi-label">Pending Orders</div>
+          <div class="kpi-change ${ordersToday > 0 ? 'up' : ''}">${ordersToday > 0 ? ordersToday + ' order' + (ordersToday > 1 ? 's' : '') + ' today' : 'No orders today'}</div>
+        </div>
+      </div>
+      <div class="kpi-card kpi-products">
+        <div class="kpi-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+        </div>
+        <div class="kpi-info">
+          <div class="kpi-value">${activeProducts}</div>
+          <div class="kpi-label">Active Products</div>
+          <div class="kpi-change">${lowStock.length > 0 ? '<span style="color:var(--danger)">' + lowStock.length + ' low stock</span>' : 'All stocked up'}</div>
+        </div>
+      </div>
+      <div class="kpi-card kpi-balance">
+        <div class="kpi-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12" y2="18"></line><line x1="2" y1="10" x2="22" y2="10"></line></svg>
+        </div>
+        <div class="kpi-info">
+          <div class="kpi-value">${fmtCurrency(balance.available)}</div>
+          <div class="kpi-label">Available Balance</div>
+          <div class="kpi-change">Commission: ${stats.commission_rate || 10}%</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="dashboard-grid">
+      <div class="card dashboard-grid-full">
+        <div class="section-title">Revenue Trend <span class="count">Last 30 Days</span></div>
+        <div class="chart-container" style="height:280px;"><canvas id="revenueChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="dashboard-grid">
+      <div class="card">
+        <div class="export-bar">
+          <div class="section-title" style="margin-bottom:0;">Order Status Breakdown</div>
+        </div>
+        <div class="chart-container" style="height:260px;"><canvas id="statusChart"></canvas></div>
+        ${Object.values(orderStatusCounts).every(v=>v===0) ? '<p class="text-muted text-center" style="margin-top:-80px;">No orders yet</p>' : ''}
+      </div>
+      <div class="card">
+        <div class="export-bar">
+          <div class="section-title" style="margin-bottom:0;">Recent Notifications ${unreadNotifs > 0 ? '<span class="count">' + unreadNotifs + ' new</span>' : ''}</div>
+          ${recentNotifs.length > 0 ? '<button onclick="markAllRead()" class="btn btn-sm btn-outline">Mark Read</button>' : ''}
+        </div>
+        ${recentNotifs.length === 0 ? '<p class="text-muted">No notifications yet.</p>' : `
+        <div style="max-height:260px;overflow-y:auto;">
+          ${recentNotifs.map(n => `
+            <div class="notif-row">
+              <div class="notif-dot ${n.is_read ? 'read' : 'unread'}"></div>
+              <div class="notif-content">
+                <div class="notif-title-text">${esc(n.title)}</div>
+                ${n.message ? `<div class="notif-msg">${esc(n.message.slice(0,100))}</div>` : ''}
+                <div class="notif-time-text">${fmtDateTime(n.created_at)}</div>
+              </div>
+              ${n.link ? `<a href="${esc(n.link)}" class="btn btn-sm btn-link" style="flex-shrink:0;">View</a>` : ''}
+            </div>`).join('')}
+        </div>`}
+      </div>
+    </div>
+
+    ${lowStock.length > 0 ? `
+    <div class="card" style="border-left:4px solid var(--danger);">
+      <div class="section-title">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--danger);"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+        Low Stock Alert
+        <span class="count">${lowStock.length} item${lowStock.length > 1 ? 's' : ''}</span>
+      </div>
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead><tr><th>Product</th><th>Price</th><th>Stock</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody>
+            ${lowStock.map(p => {
+              const qty = p.quantity;
+              const barClass = qty <= 2 ? 'danger' : 'warning';
+              const barWidth = Math.min(100, qty * 20);
+              const stockBadge = qty <= 2 ? 'badge-danger' : 'badge-warning';
+              return `<tr>
+                <td><strong>${esc(p.title)}</strong></td>
+                <td>${fmtCurrency(p.price)}</td>
+                <td><div style="display:flex;align-items:center;gap:8px;"><span class="badge ${stockBadge}">${qty} left</span><div class="stock-bar-wrap"><div class="stock-bar ${barClass}" style="width:${barWidth}%"></div></div></div></td>
+                <td>${statusBadge(p.status)}</td>
+                <td><a href="products.html?edit=${p.id}" class="btn btn-sm btn-outline">Restock</a></td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>` : ''}
+
+    <div class="dashboard-grid">
+      <div class="card" style="display: flex; flex-direction: column; height: calc(100% - 24px); box-sizing: border-box;">
+        <div class="export-bar">
+          <div class="section-title" style="margin-bottom:0;">Recent Orders <span class="count">${allOrders.length} total</span></div>
+          <a href="vendor-orders.html" class="btn btn-sm btn-outline">View All</a>
+        </div>
+        ${recentOrders.length === 0 ? '<p class="text-muted">No orders yet. They will appear here once customers place orders.</p>' : `
+        <div style="flex: 1; min-height: 310px; max-height: 480px; overflow-y: auto; padding-right: 8px;">
+          ${recentOrders.map(o => `
+            <a href="vendor-orders.html?view=${o.id}" style="text-decoration:none;color:inherit;">
+              <div class="order-row">
+                <div class="order-id">${esc(o.order_name)}</div>
+                <div class="order-customer">${esc(o.customer_name || 'Guest')} &middot; <small class="text-muted">${fmtDate(o.ordered_at)}</small></div>
+                ${statusBadge(o.status || 'pending')}
+                <div class="order-amount">${fmtCurrency(o.total_price)}</div>
+              </div>
+            </a>`).join('')}
+        </div>`}
+      </div>
+      <div>
+        <div class="card" style="margin-bottom:24px;">
+          <div class="section-title">Quick Actions</div>
+          <div class="quick-actions-grid">
+            <a href="products.html?tab=form" class="quick-action-btn">
+              <div class="qa-icon-wrapper">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+              </div>
+              Add Product
+            </a>
+            <a href="vendor-orders.html" class="quick-action-btn">
+              <div class="qa-icon-wrapper">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+              </div>
+              Manage Orders
+            </a>
+            <a href="vendor-payouts.html" class="quick-action-btn">
+              <div class="qa-icon-wrapper">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12" y2="18"></line><line x1="2" y1="10" x2="22" y2="10"></line></svg>
+              </div>
+              View Payouts
+            </a>
+            <a href="vendor-returns.html" class="quick-action-btn">
+              <div class="qa-icon-wrapper">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><polyline points="23 20 23 14 17 14"></polyline><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"></path></svg>
+              </div>
+              Process Returns
+            </a>
+            <a href="vendor-coupons.html" class="quick-action-btn">
+              <div class="qa-icon-wrapper">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
+              </div>
+              Create Coupon
+            </a>
+            <a href="account.html" class="quick-action-btn">
+              <div class="qa-icon-wrapper">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+              </div>
+              Account Settings
+            </a>
+          </div>
+        </div>
+        ${recentProducts.length > 0 ? `
+        <div class="card">
+          <div class="export-bar">
+            <div class="section-title" style="margin-bottom:0;">Latest Products</div>
+            <a href="products.html" class="btn btn-sm btn-outline">View All</a>
+          </div>
+          ${recentProducts.map(p => `
+            <div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border-light);">
+              <div style="flex:1;min-width:0;">
+                <div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(p.title)}</div>
+                <div style="font-size:12px;color:var(--text-muted);">${fmtCurrency(p.price)} &middot; ${fmtDate(p.created_at)}</div>
+              </div>
+              ${statusBadge(p.status)}
+            </div>`).join('')}
+        </div>` : ''}
+      </div>
+    </div>
+
+    <div class="dashboard-grid">
+      <div class="card dashboard-grid-full">
+        <div class="section-title">Performance Summary</div>
+        <div class="stats-grid">
+          <div class="stat-card sc-green"><div class="stat-label">Revenue (30d)</div><div class="stat-value">${fmtCurrency(revenue30d)}</div></div>
+          <div class="stat-card sc-green"><div class="stat-label">Revenue (7d)</div><div class="stat-value">${fmtCurrency(revenue7d)}</div></div>
+          <div class="stat-card sc-green"><div class="stat-label">Today</div><div class="stat-value">${fmtCurrency(revenueToday)}</div></div>
+          <div class="stat-card sc-blue"><div class="stat-label">Total Orders</div><div class="stat-value">${allOrders.length}</div></div>
+          <div class="stat-card sc-blue"><div class="stat-label">Shipped</div><div class="stat-value">${shippedOrders}</div></div>
+          <div class="stat-card sc-blue"><div class="stat-label">Delivered</div><div class="stat-value">${deliveredOrders}</div></div>
+          <div class="stat-card sc-orange"><div class="stat-label">Commission Deducted</div><div class="stat-value">${fmtCurrency(balance.total_commission)}</div></div>
+          <div class="stat-card sc-purple"><div class="stat-label">Paid Out</div><div class="stat-value">${fmtCurrency(balance.paid_out)}</div></div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const hasData = chartRevenue.some(v => v > 0);
+  const ctx = document.getElementById('revenueChart');
+  if (ctx) new Chart(ctx, {
+    type:'line',
+    data: {
+      labels: chartLabels,
+      datasets:[{
+        label:'Revenue (Rs.)', data:chartRevenue,
+        borderColor:'#e85d04', backgroundColor:'rgba(232,93,4,0.08)',
+        fill:true, tension:0.4, pointRadius:hasData?3:0, pointHoverRadius:6,
+        pointBackgroundColor:'#e85d04', pointBorderColor:'#fff', pointBorderWidth:2, borderWidth:2.5, yAxisID:'y'
+      },{
+        label:'Orders', data:chartOrderCount,
+        borderColor:'#1b4a35', backgroundColor:'rgba(27,74,53,0.06)',
+        fill:true, tension:0.4, pointRadius:hasData?2:0, pointHoverRadius:5,
+        pointBackgroundColor:'#1b4a35', borderWidth:2, yAxisID:'y1'
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      interaction:{mode:'index',intersect:false},
+      plugins:{legend:{position:'top',labels:{usePointStyle:true,padding:16}},
+        tooltip:{backgroundColor:'#1a1a1a',padding:12,cornerRadius:8,callbacks:{
+          label(c){return c.datasetIndex===0?' Rs. '+c.parsed.y.toLocaleString('en-IN'):' '+c.parsed.y+' orders';}
+        }}},
+      scales:{
+        y:{beginAtZero:true,position:'left',title:{display:true,text:'Revenue (Rs.)',color:'#e85d04'},grid:{color:'rgba(0,0,0,0.04)'},ticks:{callback:v=>'Rs. '+v.toLocaleString('en-IN')}},
+        y1:{beginAtZero:true,position:'right',grid:{drawOnChartArea:false},title:{display:true,text:'Orders',color:'#1b4a35'},ticks:{stepSize:1}},
+        x:{grid:{display:false},ticks:{maxTicksLimit:10}}
+      }
+    }
+  });
+
+  const ctx2 = document.getElementById('statusChart');
+  const statusLabels = Object.keys(orderStatusCounts);
+  const statusData = Object.values(orderStatusCounts);
+  if (ctx2 && statusData.reduce((a,b)=>a+b,0) > 0) new Chart(ctx2, {
+    type:'doughnut',
+    data:{
+      labels:statusLabels.map(s=>s.charAt(0).toUpperCase()+s.slice(1)),
+      datasets:[{data:statusData,backgroundColor:['#f59e0b','#3b82f6','#06b6d4','#16a34a','#ef4444'],borderWidth:0,hoverOffset:8}]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,cutout:'65%',
+      plugins:{legend:{position:'bottom',labels:{padding:16,usePointStyle:true,font:{size:12}}},
+        tooltip:{backgroundColor:'#1a1a1a',padding:12,cornerRadius:8,callbacks:{
+          label(c){const t=c.dataset.data.reduce((a,b)=>a+b,0);const p=t>0?((c.parsed/t)*100).toFixed(1):0;return ' '+c.label+': '+c.parsed+' ('+p+'%)';}
+        }}}
+    }
+  });
+  } catch (error) {
+    console.error("Dashboard render failed:", error);
+    document.getElementById('main-content').innerHTML = `
+      <div class="alert alert-danger" style="margin: 40px auto; max-width: 600px; padding: 20px; border-radius: 8px; border: 1px solid #fecaca; background-color: #fef2f2;">
+        <h3 style="color: #dc2626; margin-bottom: 10px; font-weight: 700;">Failed to load dashboard</h3>
+        <p style="color: #7f1d1d;">${esc(error.message || error)}</p>
+        <p style="font-size: 12px; margin-top: 15px; color: #991b1b; font-weight: 500;">Please check the browser developer console (F12 > Console) for the full stack trace.</p>
+      </div>
+    `;
+  }
+})();
+
+window.markAllRead = async function() {
+  await API.put('/api/vendor/notifications/mark-all-read', {});
+  location.reload();
+};
+</script>
+</body>
+</html>

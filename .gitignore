@@ -1,0 +1,41 @@
+# Environment & secrets
+.env
+
+# Database
+data/vendor_portal.db
+data/*.db
+data/*.log
+data/php_error.log
+data/install.lock
+*.db
+__pycache__/
+*.pyc
+*.pyo
+.venv
+venv/
+*.egg-info
+.pytest_cache
+
+# Uploaded files
+uploads/products/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# PHP
+vendor/
+composer.phar
+
+# Python
+backend/venv/
+backend/.venv/
+backend/*.egg-info/
+backend/.pytest_cache/

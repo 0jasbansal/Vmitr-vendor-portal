@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Invoice - VMITR CART</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+body { background: #ffffff; color: #111827; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; line-height: 1.5; padding: 0; margin: 0; }
+.invoice-wrapper { max-width: 800px; margin: 30px auto; padding: 40px; border: 1px solid #e5e7eb; border-radius: 8px; background: #ffffff; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+.invoice-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #143a27; padding-bottom: 24px; margin-bottom: 30px; }
+.brand-title { font-size: 28px; font-weight: 800; color: #143a27; margin: 0; }
+.brand-sub { font-size: 13px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5px; }
+.invoice-title-block { text-align: right; }
+.invoice-label { font-size: 22px; font-weight: 700; color: #d03d00; text-transform: uppercase; margin: 0; }
+.invoice-meta { font-size: 14px; color: #374151; margin-top: 8px; }
+.invoice-meta td { padding: 2px 0; }
+.invoice-meta td:first-child { font-weight: 600; color: #6b7280; padding-right: 16px; text-align: left; }
+.invoice-meta td:last-child { text-align: right; }
+.address-section { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-bottom: 35px; }
+.address-box h3 { font-size: 12px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; border-bottom: 1px solid #e5e7eb; padding-bottom: 6px; font-weight: 700; }
+.address-box p { font-size: 14px; margin: 3px 0; color: #111827; }
+.invoice-table { width: 100%; border-collapse: collapse; margin-bottom: 30px; font-size: 14px; }
+.invoice-table th { background: #f9fafb; color: #374151; font-weight: 700; text-transform: uppercase; font-size: 11px; letter-spacing: 0.5px; padding: 12px; border-bottom: 2px solid #e5e7eb; text-align: left; }
+.invoice-table td { padding: 12px; border-bottom: 1px solid #e5e7eb; vertical-align: middle; }
+.invoice-table th:last-child, .invoice-table td:last-child { text-align: right; }
+.invoice-table th:nth-child(3), .invoice-table td:nth-child(3),
+.invoice-table th:nth-child(4), .invoice-table td:nth-child(4) { text-align: right; }
+.invoice-summary { display: flex; justify-content: flex-end; margin-top: 20px; }
+.summary-table { width: 300px; font-size: 14px; }
+.summary-table td { padding: 6px 12px; }
+.summary-table tr.total-row td { font-weight: 700; font-size: 16px; border-top: 2px solid #143a27; color: #143a27; padding-top: 10px; }
+.summary-table td:last-child { text-align: right; }
+.invoice-footer { border-top: 1px solid #e5e7eb; padding-top: 20px; margin-top: 40px; text-align: center; font-size: 12px; color: #6b7280; }
+.invoice-actions { display: flex; justify-content: center; gap: 12px; margin-bottom: 30px; }
+.status-banner { display: inline-block; padding: 6px 16px; border-radius: 4px; font-size: 13px; font-weight: 700; margin-top: 10px; text-transform: uppercase; }
+.banner-paid { background: #f0fdf4; color: #143a27; border: 1px solid #bbf7d0; }
+.banner-draft { background: #fef3c7; color: #d97706; border: 1px solid #fde68a; }
+.banner-pending { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+.banner-cancelled { background: #f3f4f6; color: #374151; border: 1px solid #e5e7eb; }
+
+@media print {
+  body { background: #ffffff; padding: 0; }
+  .invoice-wrapper { border: none; box-shadow: none; margin: 0; padding: 0; max-width: 100%; }
+  .no-print { display: none !important; }
+}
+</style>
+</head>
+<body>
+
+<div class="container no-print" style="max-width: 800px; margin-top: 20px; padding: 0 40px;">
+  <div class="invoice-actions">
+    <button class="btn btn-primary" onclick="window.print()">
+      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 6px;"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+      Print Invoice
+    </button>
+    <button class="btn btn-outline" onclick="window.close()">Close Window</button>
+  </div>
+</div>
+
+<div class="invoice-wrapper" id="invoice-content">
+  <p style="text-align: center; color: #6b7280;">Loading invoice details...</p>
+</div>
+
+<script src="assets/app.js"></script>
+<script>
+(async () => {
+  if (!requireLogin()) throw '';
+  
+  const params = new URLSearchParams(location.search);
+  const orderId = params.get('id');
+  if (!orderId) {
+    document.getElementById('invoice-content').innerHTML = '<p style="text-align: center; color: #b91c1c;">Error: No order ID provided.</p>';
+    return;
+  }
+
+  try {
+    const o = await API.get('/api/vendor/orders/' + orderId);
+    const vendor = getCurrentVendor();
+    
+    // Determine Invoice Type and Status Banner based on rules
+    let invoiceType = "Tax Invoice";
+    let statusClass = "banner-pending";
+    let statusLabel = "COD - Pending Collection";
+    
+    if (o.financial_status === 'paid') {
+      invoiceType = "Tax Invoice";
+      statusClass = "banner-paid";
+      statusLabel = "PAID";
+    } else {
+      // Unpaid / COD
+      if (o.status === 'pending') {
+        invoiceType = "Proforma Invoice";
+        statusClass = "banner-draft";
+        statusLabel = "DRAFT / UNPAID";
+      } else if (o.status === 'cancelled') {
+        invoiceType = "Cancelled Invoice";
+        statusClass = "banner-cancelled";
+        statusLabel = "CANCELLED";
+      } else if (o.status === 'delivered') {
+        invoiceType = "Tax Invoice";
+        statusClass = "banner-paid";
+        statusLabel = "PAID (COD Collected)";
+      } else {
+        // processing, shipped
+        invoiceType = "Tax Invoice";
+        statusClass = "banner-pending";
+        statusLabel = "COD - Pending Collection";
+      }
+    }
+
+    const items = o.items || [];
+    
+    document.getElementById('invoice-content').innerHTML = `
+      <div class="invoice-header">
+        <div>
+          <h1 class="brand-title">${esc(STORE_NAME)}</h1>
+          <span class="brand-sub">Merchant Invoice</span>
+        </div>
+        <div class="invoice-title-block">
+          <h2 class="invoice-label">${invoiceType}</h2>
+          <div class="status-banner ${statusClass}">${statusLabel}</div>
+          <table class="invoice-meta" style="margin-left: auto; margin-top: 16px;">
+            <tr>
+              <td>Invoice No:</td>
+              <td><strong>INV-${o.order_name.replace('#', '')}</strong></td>
+            </tr>
+            <tr>
+              <td>Order Date:</td>
+              <td>${fmtDate(o.ordered_at)}</td>
+            </tr>
+            <tr>
+              <td>Invoice Date:</td>
+              <td>${fmtDate(new Date())}</td>
+            </tr>
+          </table>
+        </div>
+      </div>
+
+      <div class="address-section">
+        <div class="address-box">
+          <h3>Seller Details</h3>
+          <p><strong>${esc(vendor.business_details?.business_name || vendor.shop_name)}</strong></p>
+          <p>GSTIN: ${esc(vendor.business_details?.gst_number || 'N/A')}</p>
+          <p>PAN: ${esc(vendor.business_details?.pan_number || 'N/A')}</p>
+          <p>${esc(vendor.business_details?.business_address || '')}</p>
+          <p>${esc(vendor.business_details?.business_city || '')}, ${esc(vendor.business_details?.business_state || '')} ${esc(vendor.business_details?.business_zip || '')}</p>
+          <p>Contact: ${esc(vendor.phone || '')}</p>
+        </div>
+        <div class="address-box">
+          <h3>Buyer (Ship To)</h3>
+          <p><strong>${esc(o.shipping_name || o.customer_name)}</strong></p>
+          <p>${esc(o.shipping_address1)}</p>
+          ${o.shipping_address2 ? `<p>${esc(o.shipping_address2)}</p>` : ''}
+          <p>${esc(o.shipping_city)}, ${esc(o.shipping_province)} ${esc(o.shipping_zip)}</p>
+          <p>${esc(o.shipping_country)}</p>
+          <p>Email: ${esc(o.customer_email || '-')}</p>
+          ${o.shipping_phone ? `<p>Phone: ${esc(o.shipping_phone)}</p>` : ''}
+        </div>
+      </div>
+
+      <table class="invoice-table">
+        <thead>
+          <tr>
+            <th style="width: 50%">Description of Goods</th>
+            <th>SKU</th>
+            <th style="width: 10%">Qty</th>
+            <th>Unit Price</th>
+            <th>Total Price</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${items.map(item => `
+            <tr>
+              <td><strong>${esc(item.title)}</strong></td>
+              <td>${esc(item.sku || '-')}</td>
+              <td>${item.quantity}</td>
+              <td>${fmtCurrency(item.price)}</td>
+              <td><strong>${fmtCurrency(item.total_price || item.price * item.quantity)}</strong></td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+
+      <div class="invoice-summary">
+        <table class="summary-table">
+          <tr>
+            <td>Subtotal</td>
+            <td>${fmtCurrency(o.subtotal_price)}</td>
+          </tr>
+          ${o.shipping_price > 0 ? `
+            <tr>
+              <td>Shipping Charges</td>
+              <td>${fmtCurrency(o.shipping_price)}</td>
+            </tr>
+          ` : ''}
+          <tr class="total-row">
+            <td>Grand Total</td>
+            <td>${fmtCurrency(o.total_price)}</td>
+          </tr>
+        </table>
+      </div>
+
+      <div class="invoice-footer">
+        <p>This is a computer-generated invoice and does not require a physical signature.</p>
+        <p>Thank you for shopping with ${esc(STORE_NAME)}!</p>
+      </div>
+    `;
+  } catch (err) {
+    document.getElementById('invoice-content').innerHTML = `<p style="text-align: center; color: #b91c1c;">Failed to load invoice details: ${esc(err.message)}</p>`;
+  }
+})();
+</script>
+</body>
+</html>

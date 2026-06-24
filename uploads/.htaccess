@@ -1,0 +1,9 @@
+Options -Indexes
+
+<FilesMatch "\.ph(p[0-9]?|t|tml)$">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>

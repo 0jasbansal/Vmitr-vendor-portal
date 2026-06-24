@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Products - VMITR CART Vendor Portal</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+.tabs{display:flex;border-bottom:2px solid var(--border-light);margin-bottom:24px;}
+.tab-link{padding:12px 24px;font-size:14px;font-weight:600;color:var(--text-secondary);border-bottom:2px solid transparent;margin-bottom:-2px;cursor:pointer;text-decoration:none;transition:all .2s;}
+.tab-link:hover{color:var(--orange);}
+.tab-link.active{color:var(--orange);border-bottom-color:var(--orange);}
+.tab-pane{display:none;}
+.tab-pane.active{display:block;}
+.seo-section{background:var(--cream);border:1px solid var(--border-light);border-radius:var(--radius);padding:20px;margin-top:20px;}
+.seo-section h3{font-size:14px;color:var(--green);margin-bottom:12px;font-weight:600;}
+.variant-table{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:16px;}
+.variant-table th{background:var(--cream);font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--text-muted);font-weight:600;padding:10px 8px;}
+.variant-table td{padding:10px 8px;border-bottom:1px solid var(--border-light);vertical-align:middle;}
+.csv-upload-area{border:2px dashed var(--border);border-radius:var(--radius);padding:40px 20px;text-align:center;cursor:pointer;transition:all .2s;margin-bottom:20px;}
+.csv-upload-area:hover{border-color:var(--orange);background:var(--orange-light);}
+.csv-upload-icon{font-size:40px;color:var(--text-muted);margin-bottom:8px;}
+.product-grid-card{background:var(--white);border-radius:var(--radius);border:1px solid var(--border-light);overflow:hidden;transition:box-shadow .2s,transform .2s;}
+.product-grid-card:hover{box-shadow:var(--shadow);transform:translateY(-2px);}
+.product-grid-img{height:180px;background:var(--cream);display:flex;align-items:center;justify-content:center;overflow:hidden;}
+.product-grid-img img{width:100%;height:100%;object-fit:cover;}
+.product-grid-img .no-img{color:var(--text-muted);font-size:13px;}
+.product-grid-body{padding:16px;}
+.product-grid-body h3{font-size:14px;font-weight:600;margin-bottom:6px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
+.product-grid-price{font-size:16px;font-weight:700;color:var(--orange);}
+.product-grid-price s{font-size:13px;color:var(--text-muted);font-weight:400;margin-left:6px;}
+.product-grid-meta{margin-top:8px;display:flex;flex-wrap:wrap;gap:4px;}
+.product-grid-actions{margin-top:12px;display:flex;gap:6px;}
+</style>
+</head>
+<body>
+<div id="navbar"></div>
+<div class="container">
+  <div class="page-header">
+    <h1>My Products</h1>
+    <p>Manage your product catalog</p>
+  </div>
+  <div id="alert-area"></div>
+
+  <div class="tabs">
+    <a class="tab-link" onclick="switchTab('list')" id="tab-list-btn">My Products (<span id="product-count">0</span>)</a>
+    <a class="tab-link" onclick="switchTab('form')" id="tab-form-btn">Add Product</a>
+    <a class="tab-link" onclick="switchTab('bulk')" id="tab-bulk-btn">Bulk Upload</a>
+  </div>
+
+  <!-- LIST TAB -->
+  <div class="tab-pane" id="tab-list">
+    <div class="card">
+      <div class="export-bar">
+        <h2 id="list-heading">Your Products</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input type="text" id="search-input" placeholder="Search products..." style="width:200px;" oninput="renderList()">
+          <select id="category-filter" onchange="renderList()"><option value="">All Categories</option></select>
+          <button class="btn btn-sm btn-outline" onclick="viewMode='grid';renderList()" id="btn-grid">Grid</button>
+          <button class="btn btn-sm btn-outline" onclick="viewMode='list';renderList()" id="btn-list">List</button>
+        </div>
+      </div>
+      <div id="products-container"></div>
+      <div id="pagination-area"></div>
+    </div>
+  </div>
+
+  <!-- FORM TAB -->
+  <div class="tab-pane" id="tab-form">
+    <div class="card">
+      <h2 id="form-title">Add New Product</h2>
+      <form id="product-form" onsubmit="saveProduct(event)">
+        <input type="hidden" id="edit-id" value="">
+        <div class="form-row">
+          <div class="form-group">
+            <label>Product Title (Name) *</label>
+            <input type="text" id="f-title" required placeholder="e.g. Premium Wireless Headphones">
+            <small class="text-muted">What is your product called? Keep it clear and simple for customers.</small>
+          </div>
+          <div class="form-group">
+            <label>Category *</label>
+            <select id="f-category" required><option value="">-- Select Category --</option></select>
+            <small class="text-muted">Which group does this product belong to? Select from list.</small>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Product Description</label>
+          <textarea id="f-description" rows="5" placeholder="Write a short description of the product..."></textarea>
+          <small class="text-muted">Describe the product's features, size, material, or color to help customers buy it.</small>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Selling Price (INR) *</label>
+            <input type="number" id="f-price" step="0.01" min="0.01" required placeholder="0.00">
+            <small class="text-muted">The actual price that customers will pay to buy this product.</small>
+          </div>
+          <div class="form-group">
+            <label>Original Price (INR) (Optional)</label>
+            <input type="number" id="f-compare-price" step="0.01" min="0" placeholder="0.00">
+            <small class="text-muted">If this product is on sale, enter the original price here to show a discount.</small>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Product Code (SKU) (Optional)</label>
+            <input type="text" id="f-sku" placeholder="e.g. PROD-001">
+            <small class="text-muted">A unique code to help you identify this item in your inventory.</small>
+          </div>
+          <div class="form-group">
+            <label>Available Stock (Quantity) *</label>
+            <input type="number" id="f-quantity" min="0" step="1" value="0" placeholder="0">
+            <small class="text-muted">How many units of this product do you have in stock right now?</small>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Product Type / Sub-category (Optional)</label>
+            <input type="text" id="f-type" placeholder="e.g. T-Shirt, Sneakers, Smart Watch">
+            <small class="text-muted">Specific type to help group this product (e.g. Men's Footwear).</small>
+          </div>
+          <div class="form-group">
+            <label>Brand Name (Optional)</label>
+            <input type="text" id="f-brand" placeholder="e.g. Nike, Samsung">
+            <small class="text-muted">The manufacturer or brand of this product.</small>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Tags / Keywords (Optional)</label>
+            <input type="text" id="f-tags" placeholder="e.g. summer, discount, leather">
+            <small class="text-muted">Separate words with commas. Helps customers search for this product.</small>
+          </div>
+          <div class="form-group">
+            <label>Weight (in kg) (Optional)</label>
+            <input type="number" id="f-weight" step="0.01" min="0" value="0">
+            <small class="text-muted">Used to calculate shipping cost. Enter 0 if not applicable.</small>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Dimensions (Length x Width x Height) (Optional)</label>
+            <input type="text" id="f-dimensions" placeholder="e.g. 30 x 20 x 10 cm">
+            <small class="text-muted">The dimensions of the product box.</small>
+          </div>
+          <div class="form-group">
+            <label>&nbsp;</label>
+            <div class="form-checkbox">
+              <input type="checkbox" id="f-featured">
+              <label for="f-featured" style="margin:0;font-weight:600;">Highlight this product (Featured)</label>
+            </div>
+            <small class="text-muted">Check this box to showcase this product on your main storefront.</small>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Product Image URLs (One link per line) (Optional)</label>
+          <textarea id="f-images" rows="3" placeholder="https://example.com/image.jpg"></textarea>
+          <small class="text-muted">Paste web links to your product images. Press Enter to add more than one link.</small>
+        </div>
+        
+        <div class="seo-section" style="background: #f3f4f6; border: 1px solid var(--border);">
+          <h3 style="color: var(--green); font-size: 14px; font-weight: 700; margin-bottom: 8px;">Google Search Options (Optional)</h3>
+          <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 12px;">Fill this out to help your products rank higher on Google Search.</p>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Search Title</label>
+              <input type="text" id="f-seo-title" maxlength="70" placeholder="e.g. Buy Premium Wireless Headphones Online">
+              <small class="text-muted">The blue title link that appears in Google search results.</small>
+            </div>
+            <div class="form-group">
+              <label>Search Keywords</label>
+              <input type="text" id="f-seo-keywords" placeholder="e.g. headphones, audio, wireless">
+              <small class="text-muted">Main keywords that relate to this product.</small>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Search Description</label>
+            <textarea id="f-seo-desc" rows="2" maxlength="160" placeholder="e.g. Get the best wireless headphones with active noise cancellation..."></textarea>
+            <small class="text-muted">The brief text description that appears under the search title on Google.</small>
+          </div>
+        </div>
+        
+        <div class="action-buttons" style="margin-top:24px;">
+          <button type="submit" class="btn btn-success" id="save-btn">Save Product</button>
+          <button type="button" class="btn btn-outline" onclick="switchTab('list')">Cancel and Go Back</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- BULK TAB -->
+  <div class="tab-pane" id="tab-bulk">
+    <div class="card">
+      <h2>Bulk Upload Products via CSV</h2>
+      <p class="text-muted" style="margin-bottom:20px;">Upload a CSV file to create multiple products at once. Max 500 rows per upload.</p>
+      <div style="background:var(--cream);border-radius:var(--radius);padding:20px;margin-bottom:24px;">
+        <h3 style="font-size:14px;color:var(--green);margin-bottom:12px;">CSV Format Requirements</h3>
+        <div class="table-responsive">
+          <table class="data-table" style="font-size:13px;">
+            <thead><tr><th>Column</th><th>Required</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td><strong>title</strong></td><td>Yes*</td><td>Product title</td></tr>
+              <tr><td><strong>price</strong></td><td>Yes*</td><td>Selling price (numeric)</td></tr>
+              <tr><td>description</td><td>No</td><td>Product description</td></tr>
+              <tr><td>compare_at_price</td><td>No</td><td>Original/compare price</td></tr>
+              <tr><td>product_type</td><td>No</td><td>Product type/category</td></tr>
+              <tr><td>sku</td><td>No</td><td>Stock keeping unit code</td></tr>
+              <tr><td>quantity</td><td>No</td><td>Stock quantity (default: 0)</td></tr>
+              <tr><td>brand</td><td>No</td><td>Brand name</td></tr>
+              <tr><td>category</td><td>No</td><td>Category name</td></tr>
+              <tr><td>tags</td><td>No</td><td>Comma-separated tags</td></tr>
+              <tr><td>weight</td><td>No</td><td>Weight in kg</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="csv-upload-area" onclick="document.getElementById('csv-file').click();">
+        <div class="csv-upload-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-muted);"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+        </div>
+        <div style="color:var(--text-secondary);font-size:14px;"><strong style="color:var(--orange);">Click to select CSV file</strong><br>or drag and drop here</div>
+        <input type="file" id="csv-file" accept=".csv" style="display:none;" onchange="handleCsv(this)">
+      </div>
+      <div id="csv-filename" style="font-size:13px;color:var(--text-secondary);margin-bottom:16px;"></div>
+      <div id="bulk-results"></div>
+      <button class="btn btn-outline" onclick="document.getElementById('csv-file').value='';document.getElementById('csv-filename').textContent='';document.getElementById('bulk-results').innerHTML='';">Reset</button>
+    </div>
+  </div>
+</div>
+
+<script src="assets/app.js"></script>
+<script>
+if (!requireLogin()) throw '';
+renderNav('products.html');
+
+const cats = ['Electronics','Clothing & Fashion','Home & Kitchen','Beauty & Personal Care','Books & Stationery','Sports & Fitness','Toys & Games','Food & Beverages','Health & Wellness','Automotive'];
+let viewMode = 'list';
+let currentPage = 1;
+const perPage = 20;
+
+const catSelect = document.getElementById('category-filter');
+const fCatSelect = document.getElementById('f-category');
+cats.forEach(c => {
+  catSelect.innerHTML += `<option value="${esc(c)}">${esc(c)}</option>`;
+  fCatSelect.innerHTML += `<option value="${esc(c)}">${esc(c)}</option>`;
+});
+
+async function getProducts() {
+  return API.get('/api/vendor/products/');
+}
+
+function switchTab(name) {
+  ['list','form','bulk'].forEach(t => {
+    document.getElementById('tab-'+t).classList.toggle('active', t===name);
+    document.getElementById('tab-'+t+'-btn').classList.toggle('active', t===name);
+  });
+  if (name === 'list') renderList();
+  if (name === 'form' && !document.getElementById('edit-id').value) clearForm();
+}
+
+async function renderList() {
+  const products = await getProducts();
+  const search = document.getElementById('search-input').value.toLowerCase();
+  const catFilter = document.getElementById('category-filter').value;
+  let filtered = products.filter(p => {
+    const matchSearch = !search || p.title.toLowerCase().includes(search) || (p.brand||'').toLowerCase().includes(search) || (p.tags||'').toLowerCase().includes(search);
+    const matchCat = !catFilter || p.category === catFilter;
+    return matchSearch && matchCat;
+  });
+  document.getElementById('product-count').textContent = filtered.length;
+  document.getElementById('list-heading').textContent = `Your Products (${filtered.length})`;
+  const total = filtered.length;
+  const start = (currentPage - 1) * perPage;
+  const page = filtered.slice(start, start + perPage);
+
+  const container = document.getElementById('products-container');
+  if (page.length === 0) { container.innerHTML = '<p class="text-muted">No products found.</p>'; document.getElementById('pagination-area').innerHTML = ''; return; }
+
+  if (viewMode === 'grid') {
+    container.innerHTML = `<div class="product-grid">${page.map(p => {
+      const img = p.images && p.images[0] ? p.images[0] : '';
+      return `<div class="product-grid-card">
+        <div class="product-grid-img">${img ? `<img src="${esc(img)}" alt="${esc(p.title)}">` : '<div class="no-img">No Image</div>'}</div>
+        <div class="product-grid-body">
+          <h3>${esc(p.title)}</h3>
+          ${p.category ? `<div style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">${esc(p.category)}</div>` : ''}
+          <div class="product-grid-price">${fmtCurrency(p.price)}${p.compare_at_price ? ` <s>${fmtCurrency(p.compare_at_price)}</s>` : ''}</div>
+          <div class="product-grid-meta">${statusBadge(p.status)} ${statusBadge(p.approval_status || 'approved')} ${p.is_featured ? '<span class="badge badge-info">Featured</span>' : ''} ${p.quantity <= 5 ? `<span class="badge badge-danger">${p.quantity} left</span>` : ''} ${p.shopify_product_id ? '<span class="badge badge-success" style="background:#95bf47;">Shopify</span>' : ''}</div>
+          <div class="product-grid-actions">
+            <button class="btn btn-sm btn-primary" onclick="editProduct(${p.id})">Edit</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteProduct(${p.id})">Delete</button>
+            ${p.shopify_product_id ? `<a class="btn btn-sm btn-outline" style="border-color:#95bf47;color:#5e8e3e;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;" href="https://admin.shopify.com/store/vmitr-ecom/products/${p.shopify_product_id}" target="_blank">Shopify</a>` : ''}
+          </div>
+        </div>
+      </div>`;
+    }).join('')}</div>`;
+  } else {
+    container.innerHTML = `<div class="table-responsive"><table class="data-table">
+      <thead><tr><th>ID</th><th>Title</th><th>Category</th><th>Price</th><th>Stock</th><th>Brand</th><th>Status</th><th>Approval</th><th>Shopify</th><th>Actions</th></tr></thead>
+      <tbody>${page.map(p => `<tr>
+        <td>#${p.id}</td>
+        <td><strong>${esc(p.title)}</strong>${p.quantity <= 5 ? ' <span class="badge badge-danger">Low Stock</span>' : ''}${p.is_featured ? ' <span class="badge badge-info">Featured</span>' : ''}</td>
+        <td>${esc(p.category || '-')}</td>
+        <td>${fmtCurrency(p.price)}${p.compare_at_price ? ` <s style="color:var(--text-muted);font-size:12px;">${fmtCurrency(p.compare_at_price)}</s>` : ''}</td>
+        <td>${p.quantity !== undefined ? p.quantity : '-'}</td>
+        <td>${esc(p.brand || '-')}</td>
+        <td>${statusBadge(p.status)}</td>
+        <td>${statusBadge(p.approval_status || 'approved')}</td>
+        <td>${p.shopify_product_id ? `<a href="https://admin.shopify.com/store/vmitr-ecom/products/${p.shopify_product_id}" target="_blank" class="badge badge-success" style="text-decoration:none;background-color:#95bf47;">Synced</a>` : '<span class="badge badge-secondary" style="background:#e5e7eb;color:#4b5563;">Not Synced</span>'}</td>
+        <td>
+          <button class="btn btn-sm btn-link" onclick="editProduct(${p.id})">Edit</button>
+          <button class="btn btn-sm btn-link" style="color:var(--danger);" onclick="deleteProduct(${p.id})">Delete</button>
+        </td>
+      </tr>`).join('')}</tbody>
+    </table></div>`;
+  }
+
+  document.getElementById('btn-grid').className = 'btn btn-sm ' + (viewMode==='grid'?'btn-primary':'btn-outline');
+  document.getElementById('btn-list').className = 'btn btn-sm ' + (viewMode!=='grid'?'btn-primary':'btn-outline');
+  document.getElementById('pagination-area').innerHTML = renderPagination(total, currentPage, perPage);
+}
+
+function changePage(p) { currentPage = p; renderList(); }
+
+function clearForm() {
+  document.getElementById('edit-id').value = '';
+  document.getElementById('form-title').textContent = 'Add New Product';
+  document.getElementById('save-btn').textContent = 'Add Product';
+  document.getElementById('product-form').reset();
+  document.getElementById('f-quantity').value = '0';
+  document.getElementById('f-weight').value = '0';
+}
+
+async function editProduct(id) {
+  const p = await API.get('/api/vendor/products/' + id);
+  if (!p) return;
+  clearForm();
+  document.getElementById('edit-id').value = id;
+  document.getElementById('form-title').textContent = 'Edit Product: ' + p.title;
+  document.getElementById('save-btn').textContent = 'Update Product';
+  document.getElementById('f-title').value = p.title || '';
+  document.getElementById('f-category').value = p.category || '';
+  document.getElementById('f-description').value = p.description || '';
+  document.getElementById('f-price').value = p.price || '';
+  document.getElementById('f-compare-price').value = p.compare_at_price || '';
+  document.getElementById('f-sku').value = p.sku || '';
+  document.getElementById('f-quantity').value = p.quantity || 0;
+  document.getElementById('f-type').value = p.product_type || '';
+  document.getElementById('f-brand').value = p.brand || '';
+  document.getElementById('f-tags').value = p.tags || '';
+  document.getElementById('f-weight').value = p.weight || 0;
+  document.getElementById('f-dimensions').value = p.dimensions || '';
+  document.getElementById('f-featured').checked = !!p.is_featured;
+  document.getElementById('f-images').value = (p.images || []).join('\n');
+  document.getElementById('f-seo-title').value = p.seo_title || '';
+  document.getElementById('f-seo-keywords').value = p.seo_keywords || '';
+  document.getElementById('f-seo-desc').value = p.seo_description || '';
+  switchTab('form');
+}
+
+async function deleteProduct(id) {
+  if (!confirm('Delete this product permanently?')) return;
+  await API.del('/api/vendor/products/' + id);
+  showAlert('success', 'Product deleted successfully.');
+  await renderList();
+}
+
+async function saveProduct(e) {
+  e.preventDefault();
+  const editId = document.getElementById('edit-id').value;
+  const title = document.getElementById('f-title').value.trim();
+  const price = parseFloat(document.getElementById('f-price').value);
+  if (!title) return showAlert('error', 'Product title is required.');
+  if (!price || price <= 0) return showAlert('error', 'Price must be greater than zero.');
+
+  const comparePrice = document.getElementById('f-compare-price').value;
+  const imageLines = document.getElementById('f-images').value.split('\n').map(s=>s.trim()).filter(s=>s && s.startsWith('http'));
+
+  const body = {
+    title, description: document.getElementById('f-description').value.trim() || null,
+    price, compare_at_price: comparePrice ? parseFloat(comparePrice) : null,
+    sku: document.getElementById('f-sku').value.trim() || null,
+    quantity: parseInt(document.getElementById('f-quantity').value) || 0,
+    product_type: document.getElementById('f-type').value.trim() || null,
+    brand: document.getElementById('f-brand').value.trim() || null,
+    tags: document.getElementById('f-tags').value.trim() || null,
+    category: document.getElementById('f-category').value || null,
+    weight: parseFloat(document.getElementById('f-weight').value) || null,
+    dimensions: document.getElementById('f-dimensions').value.trim() || null,
+    is_featured: document.getElementById('f-featured').checked,
+    images: imageLines.length ? imageLines : null,
+    seo_title: document.getElementById('f-seo-title').value.trim() || null,
+    seo_keywords: document.getElementById('f-seo-keywords').value.trim() || null,
+    seo_description: document.getElementById('f-seo-desc').value.trim() || null,
+    status: 'draft',
+  };
+
+  if (editId) {
+    await API.put('/api/vendor/products/' + editId, body);
+    showAlert('success', 'Product updated successfully.');
+  } else {
+    await API.post('/api/vendor/products/', body);
+    showAlert('success', 'Product saved as draft. Pending admin approval.');
+  }
+  clearForm();
+  switchTab('list');
+}
+
+async function handleCsv(input) {
+  if (!input.files[0]) return;
+  document.getElementById('csv-filename').textContent = input.files[0].name;
+  const reader = new FileReader();
+  reader.onload = async function(e) {
+    const lines = e.target.result.split('\n').filter(l => l.trim());
+    if (lines.length < 2) return showAlert('error', 'CSV is empty or missing data.');
+    const headers = lines[0].split(',').map(h => h.trim().toLowerCase().replace(/"/g,''));
+    const titleIdx = headers.indexOf('title'), priceIdx = headers.indexOf('price');
+    if (titleIdx < 0 || priceIdx < 0) return showAlert('error', 'CSV missing required columns: title, price');
+    let ok = 0, errs = [];
+    for (let i = 1; i < Math.min(lines.length, 501); i++) {
+      const cols = lines[i].split(',').map(c => c.trim().replace(/^"|"$/g,''));
+      const title = cols[titleIdx] || ''; const price = parseFloat(cols[priceIdx]) || 0;
+      if (!title) { errs.push(`Row ${i+1}: Title required.`); continue; }
+      if (price <= 0) { errs.push(`Row ${i+1}: Price must be > 0.`); continue; }
+      const descIdx = headers.indexOf('description');
+      const qtyIdx = headers.indexOf('quantity');
+      const skuIdx = headers.indexOf('sku');
+      const brandIdx = headers.indexOf('brand');
+      const catIdx = headers.indexOf('category');
+      const tagIdx = headers.indexOf('tags');
+      const typeIdx = headers.indexOf('product_type');
+      const cpIdx = headers.indexOf('compare_at_price');
+      const weightIdx = headers.indexOf('weight');
+      try {
+        await API.post('/api/vendor/products/', {
+          title,
+          description: descIdx >= 0 ? (cols[descIdx]||'') : null,
+          price, compare_at_price: cpIdx >= 0 && cols[cpIdx] ? parseFloat(cols[cpIdx]) : null,
+          sku: skuIdx >= 0 ? (cols[skuIdx]||'') : null,
+          quantity: qtyIdx >= 0 ? (parseInt(cols[qtyIdx])||0) : 0,
+          brand: brandIdx >= 0 ? (cols[brandIdx]||'') : null,
+          category: catIdx >= 0 ? (cols[catIdx]||'') : null,
+          tags: tagIdx >= 0 ? (cols[tagIdx]||'') : null,
+          product_type: typeIdx >= 0 ? (cols[typeIdx]||'') : null,
+          weight: weightIdx >= 0 ? (parseFloat(cols[weightIdx])||0) : null,
+          images: null, is_featured: false, status: 'draft',
+        });
+        ok++;
+      } catch (ex) {
+        errs.push(`Row ${i+1}: ${ex.message || 'Failed to create product'}`);
+      }
+    }
+    let html = '';
+    if (ok > 0) html += `<div class="alert alert-success">Successfully imported ${ok} product(s).</div>`;
+    if (errs.length > 0) html += `<div class="alert alert-error">${errs.slice(0,10).map(esc).join('<br>')}</div>`;
+    document.getElementById('bulk-results').innerHTML = html;
+    await renderList();
+  };
+  reader.readAsText(input.files[0]);
+}
+
+// Init
+switchTab('list');
+renderList();
+</script>
+</body>
+</html>

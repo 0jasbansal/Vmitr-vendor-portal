@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Order & Return Tracking - VMITR CART</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  body {
+    background-color: #f3f4f6;
+  }
+  .track-container {
+    max-width: 750px;
+    margin: 60px auto;
+    padding: 0 20px;
+  }
+  .track-card {
+    background: #ffffff;
+    border-radius: 12px;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+    padding: 40px;
+  }
+  .brand-header {
+    text-align: center;
+    margin-bottom: 30px;
+  }
+  .brand-header h1 {
+    font-size: 28px;
+    font-weight: 800;
+    color: var(--primary);
+    margin: 0 0 6px 0;
+  }
+  .brand-header p {
+    color: #6b7280;
+    font-size: 15px;
+    margin: 0;
+  }
+  .section-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: #111827;
+    margin: 24px 0 12px 0;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #f3f4f6;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .timeline {
+    position: relative;
+    padding-left: 24px;
+    margin: 16px 0;
+  }
+  .timeline-border {
+    position: absolute;
+    left: 7px;
+    top: 6px;
+    bottom: 6px;
+    width: 2px;
+    background-color: #e5e7eb;
+  }
+  .timeline-item {
+    position: relative;
+    margin-bottom: 16px;
+  }
+  .timeline-item:last-child {
+    margin-bottom: 0;
+  }
+  .timeline-dot {
+    position: absolute;
+    left: -21px;
+    top: 4px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background-color: #e5e7eb;
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 0 1px #e5e7eb;
+  }
+  .timeline-dot.active {
+    background-color: var(--primary);
+    box-shadow: 0 0 0 1px var(--primary);
+  }
+  .timeline-dot.success {
+    background-color: #10b981;
+    box-shadow: 0 0 0 1px #10b981;
+  }
+  .timeline-content {
+    font-size: 14px;
+  }
+  .timeline-title {
+    font-weight: 600;
+    color: #1f2937;
+  }
+  .timeline-desc {
+    color: #6b7280;
+    font-size: 13px;
+    margin-top: 2px;
+  }
+</style>
+</head>
+<body>
+
+<div class="track-container">
+  <div class="track-card">
+    <div class="brand-header">
+      <h1>VMITR CART</h1>
+      <h2>Order &amp; Return Tracking</h2>
+      <p>Track your shipment delivery and return status</p>
+    </div>
+
+    <div id="alert-area"></div>
+
+    <!-- STEP 1: LOOKUP FORM -->
+    <div id="step-lookup">
+      <form id="lookup-form" onsubmit="handleLookup(event)">
+        <div class="form-group">
+          <label for="order_name">Order Number</label>
+          <input type="text" id="order_name" required placeholder="e.g. #1001" autocomplete="off">
+          <small class="text-muted">Enter the order number from your confirmation email</small>
+        </div>
+        <div class="form-group">
+          <label for="email">Email Address</label>
+          <input type="email" id="email" required placeholder="e.g. customer@example.com" autocomplete="email">
+        </div>
+        <button type="submit" class="btn btn-primary btn-block" id="lookup-btn" style="margin-top:20px;">Track Order</button>
+      </form>
+    </div>
+
+    <!-- STEP 2: TRACKING DETAILS -->
+    <div id="step-details" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+        <h3 id="track-order-title" style="font-weight:700; color:#111827; margin:0;">Order Details</h3>
+        <button class="btn btn-outline btn-sm" onclick="backToLookup()">Back</button>
+      </div>
+
+      <div id="order-meta-card" class="card" style="padding:15px; margin-bottom:20px; background-color:#f9fafb; border:1px solid #e5e7eb;">
+        <!-- Filled dynamically -->
+      </div>
+
+      <!-- FORWARD DELIVERY STATUS -->
+      <div class="section-title">
+        <span>Forward Delivery Status (Original Shipment)</span>
+      </div>
+      <div class="timeline" id="delivery-timeline">
+        <!-- Filled dynamically -->
+      </div>
+
+      <!-- REVERSE RETURN STATUS -->
+      <div id="returns-section" style="display:none;">
+        <div class="section-title">
+          <span>Reverse Pickup Status (Returns)</span>
+        </div>
+        <div id="returns-timelines">
+          <!-- Filled dynamically -->
+        </div>
+      </div>
+      
+    </div>
+
+  </div>
+</div>
+
+<script>
+const API_BASE = 'http://localhost:8000';
+
+function showAlert(type, msg) {
+  const area = document.getElementById('alert-area');
+  const alertCls = type === 'success' ? 'alert-success' : 'alert-error';
+  area.innerHTML = `<div class="alert ${alertCls}">${escapeHtml(msg)}</div>`;
+}
+
+function clearAlert() {
+  document.getElementById('alert-area').innerHTML = '';
+}
+
+function escapeHtml(s) {
+  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function fmtDate(s) {
+  if (!s) return '-';
+  return new Date(s).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function backToLookup() {
+  document.getElementById('step-details').style.display = 'none';
+  document.getElementById('step-lookup').style.display = 'block';
+}
+
+async function handleLookup(e) {
+  e.preventDefault();
+  clearAlert();
+  
+  const orderName = document.getElementById('order_name').value.trim();
+  const email = document.getElementById('email').value.trim();
+  const btn = document.getElementById('lookup-btn');
+  
+  btn.disabled = true;
+  btn.textContent = 'Searching...';
+  
+  try {
+    const res = await fetch(`${API_BASE}/api/customer/returns/track`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ order_name: orderName, email: email })
+    });
+    
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.detail || 'Could not find order. Make sure details are correct.');
+    }
+    
+    renderTrackingInfo(data);
+    
+    document.getElementById('step-lookup').style.display = 'none';
+    document.getElementById('step-details').style.display = 'block';
+  } catch (err) {
+    showAlert('error', err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Track Order';
+  }
+}
+
+function renderTrackingInfo(data) {
+  // We assume one matching order for simplicity, or select the first
+  const order = data.orders[0];
+  if (!order) return;
+  
+  document.getElementById('track-order-title').textContent = `Order ${escapeHtml(order.order_name)}`;
+  
+  // Order Metadata Card
+  document.getElementById('order-meta-card').innerHTML = `
+    <div style="display:flex; justify-content:space-between; font-size:13px; color:#4b5563; margin-bottom:8px;">
+      <span><strong>Order Date:</strong> ${fmtDate(order.ordered_at)}</span>
+      <span><strong>Financial Status:</strong> <span style="text-transform:capitalize;">${escapeHtml(order.financial_status)}</span></span>
+    </div>
+    <div style="font-size:13px; color:#4b5563;">
+      <strong>Items Purchased:</strong>
+      <ul style="margin:5px 0 0 15px; padding:0;">
+        ${order.items.map(item => `<li>${escapeHtml(item.title)} (x${item.quantity})</li>`).join('')}
+      </ul>
+    </div>
+  `;
+  
+  // Render Forward Delivery Timeline
+  const delTimeline = document.getElementById('delivery-timeline');
+  let deliveryHTML = `<div class="timeline-border"></div>`;
+  
+  // Placed Step (Always complete)
+  deliveryHTML += `
+    <div class="timeline-item">
+      <div class="timeline-dot success"></div>
+      <div class="timeline-content">
+        <div class="timeline-title">Order Placed</div>
+        <div class="timeline-desc">Your order has been registered in the storefront.</div>
+      </div>
+    </div>
+  `;
+  
+  // Shipped Step
+  const isShipped = order.fulfillment_status === 'fulfilled' || order.status === 'shipped' || order.status === 'delivered';
+  const tracking = order.forward_tracking;
+  let shipDesc = 'Waiting for package shipment.';
+  if (isShipped && tracking.number) {
+    shipDesc = `Shipped via ${escapeHtml(tracking.company || 'Courier')}. Tracking Number: <a href="${escapeHtml(tracking.url || '#')}" target="_blank" style="text-decoration:underline; font-weight:600; color:var(--primary);">${escapeHtml(tracking.number)}</a>`;
+  }
+  
+  deliveryHTML += `
+    <div class="timeline-item">
+      <div class="timeline-dot ${isShipped ? 'success' : ''}"></div>
+      <div class="timeline-content">
+        <div class="timeline-title">Shipped</div>
+        <div class="timeline-desc">${shipDesc}</div>
+      </div>
+    </div>
+  `;
+  
+  // Delivered Step
+  const isDelivered = order.status === 'delivered';
+  deliveryHTML += `
+    <div class="timeline-item">
+      <div class="timeline-dot ${isDelivered ? 'success' : ''}"></div>
+      <div class="timeline-content">
+        <div class="timeline-title">Delivered</div>
+        <div class="timeline-desc">${isDelivered ? 'Package has been delivered to your shipping address.' : 'Package is on its way.'}</div>
+      </div>
+    </div>
+  `;
+  delTimeline.innerHTML = deliveryHTML;
+  
+  // Render Return Tracking Section if returns are present
+  const returnsSec = document.getElementById('returns-section');
+  if (order.returns && order.returns.length > 0) {
+    returnsSec.style.display = 'block';
+    const timelinesDiv = document.getElementById('returns-timelines');
+    
+    timelinesDiv.innerHTML = order.returns.map(ret => {
+      let retTimelineHTML = `<div class="timeline" style="margin-bottom:20px;"><div class="timeline-border"></div>`;
+      
+      // Step 1: Requested
+      retTimelineHTML += `
+        <div class="timeline-item">
+          <div class="timeline-dot success"></div>
+          <div class="timeline-content">
+            <div class="timeline-title">Return Requested</div>
+            <div class="timeline-desc">You requested a return for this product. Reason: "${escapeHtml(ret.reason)}"</div>
+          </div>
+        </div>
+      `;
+      
+      // Step 2: Approved / AWB Assigned
+      const isApproved = ret.status === 'approved' || ret.status === 'received' || ret.status === 'refunded';
+      let approvedDesc = 'Waiting for vendor approval.';
+      if (isApproved) {
+        approvedDesc = 'Return request approved by merchant.';
+        if (ret.shiprocket_awb) {
+          approvedDesc += `<br>Courier assigned. AWB: <strong>${escapeHtml(ret.shiprocket_awb)}</strong>`;
+          if (ret.shiprocket_label_url) {
+            approvedDesc += `<br><a href="${escapeHtml(ret.shiprocket_label_url)}" target="_blank" class="btn btn-sm btn-outline" style="text-decoration:none; display:inline-block; margin-top:6px; padding:4px 8px; font-size:11px;">Print Return Label</a>`;
+          }
+        }
+      }
+      
+      retTimelineHTML += `
+        <div class="timeline-item">
+          <div class="timeline-dot ${isApproved ? 'success' : ''}"></div>
+          <div class="timeline-content">
+            <div class="timeline-title">Return Approved &amp; Shipping Label</div>
+            <div class="timeline-desc">${approvedDesc}</div>
+          </div>
+        </div>
+      `;
+      
+      // Step 3: Courier Status
+      const isPickedUp = ret.shiprocket_status && ret.shiprocket_status.toLowerCase().includes('pick');
+      const isCompleted = ret.status === 'received' || ret.status === 'refunded';
+      let courierDesc = 'Waiting for courier package pickup from your address.';
+      if (isPickedUp || isCompleted) {
+        courierDesc = 'Courier picked up return package.';
+      } else if (ret.shiprocket_status) {
+        courierDesc = `Current courier status: ${escapeHtml(ret.shiprocket_status)}`;
+      }
+      
+      retTimelineHTML += `
+        <div class="timeline-item">
+          <div class="timeline-dot ${isPickedUp || isCompleted ? 'success' : ''}"></div>
+          <div class="timeline-content">
+            <div class="timeline-title">In Transit (Courier Pickup)</div>
+            <div class="timeline-desc">${courierDesc}</div>
+          </div>
+        </div>
+      `;
+      
+      // Step 4: Refunded
+      const isRefunded = ret.status === 'refunded';
+      let refundDesc = 'Waiting for item arrival at vendor warehouse.';
+      if (isRefunded) {
+        refundDesc = `Refund of Rs. ${ret.refund_amount.toFixed(2)} completed.`;
+      } else if (ret.status === 'received') {
+        refundDesc = 'Package received at warehouse. Refund processing.';
+      }
+      
+      retTimelineHTML += `
+        <div class="timeline-item">
+          <div class="timeline-dot ${isRefunded ? 'success' : ''}"></div>
+          <div class="timeline-content">
+            <div class="timeline-title">Refund Completed</div>
+            <div class="timeline-desc">${refundDesc}</div>
+          </div>
+        </div>
+      `;
+      
+      retTimelineHTML += `</div>`;
+      
+      return `
+        <div class="card" style="padding:15px; margin-bottom:15px; border:1px solid #e5e7eb;">
+          <h4 style="margin:0 0 10px 0; font-weight:600; color:#1f2937;">${escapeHtml(ret.product_title)} (Qty: ${ret.quantity})</h4>
+          ${retTimelineHTML}
+        </div>
+      `;
+    }).join('');
+  } else {
+    returnsSec.style.display = 'none';
+  }
+}
+</script>
+
+</body>
+</html>

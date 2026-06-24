@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Store - VMITR CART Vendor Portal</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+.store-product-card{background:var(--white);border-radius:var(--radius);border:1px solid var(--border-light);overflow:hidden;transition:box-shadow .2s,transform .2s;}
+.store-product-card:hover{box-shadow:var(--shadow);transform:translateY(-2px);}
+.store-img{height:200px;background:var(--cream);display:flex;align-items:center;justify-content:center;overflow:hidden;}
+.store-img img{width:100%;height:100%;object-fit:cover;}
+.store-img .placeholder{font-size:48px;color:var(--border);}
+.store-body{padding:16px;}
+.store-title{font-size:14px;font-weight:600;color:var(--text);margin-bottom:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.store-price{font-size:18px;font-weight:700;color:var(--orange);}
+.store-price s{font-size:13px;color:var(--text-muted);font-weight:400;margin-left:8px;}
+.store-meta{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
+.store-brand{font-size:12px;color:var(--text-muted);}
+.store-stock{font-size:12px;color:var(--text-muted);}
+.store-header{background:linear-gradient(135deg,var(--green-dark),var(--green));color:#fff;border-radius:var(--radius-lg);padding:32px;margin-bottom:28px;}
+.store-header h2{font-size:24px;font-weight:700;margin-bottom:4px;}
+.store-header p{opacity:.8;font-size:14px;}
+.store-stats{display:flex;gap:24px;margin-top:16px;flex-wrap:wrap;}
+.store-stat{text-align:center;}
+.store-stat-val{font-size:22px;font-weight:700;}
+.store-stat-label{font-size:12px;opacity:.7;text-transform:uppercase;}
+</style>
+</head>
+<body>
+<div id="navbar"></div>
+<div class="container">
+  <div class="page-header">
+    <h1>My Store</h1>
+    <p>Your public store and product catalog</p>
+  </div>
+
+  <div class="store-header" id="store-header"></div>
+
+  <div class="card" style="margin-bottom:24px;">
+    <div class="export-bar">
+      <h2>Store Products</h2>
+      <div style="display:flex;gap:8px;">
+        <input type="text" id="store-search" placeholder="Search..." style="width:180px;" oninput="renderStore()">
+        <select id="store-cat" onchange="renderStore()"><option value="">All Categories</option></select>
+        <select id="store-sort" onchange="renderStore()">
+          <option value="newest">Newest First</option>
+          <option value="price_low">Price: Low to High</option>
+          <option value="price_high">Price: High to Low</option>
+          <option value="name">Name A-Z</option>
+        </select>
+      </div>
+    </div>
+    <div class="product-grid" id="store-products"></div>
+    <div id="store-empty" style="display:none;" class="text-muted">No active products found.</div>
+  </div>
+</div>
+
+<script src="assets/app.js"></script>
+<script>
+if (!requireLogin()) throw '';
+
+(async () => {
+  await renderNav('vendor-store.html');
+
+  const vendor = await fetchVendor();
+  if (!vendor) return;
+  const vendorId = vendor.id;
+
+  const allProducts = await API.get('/api/vendor/products/');
+  const activeProducts = (Array.isArray(allProducts) ? allProducts : []).filter(p => p.status === 'active' && p.approval_status === 'approved');
+  const ordersData = await API.get('/api/vendor/orders/');
+  const orders = Array.isArray(ordersData) ? ordersData : [];
+  const totalRevenue = orders.filter(o => !['cancelled', 'refunded'].includes(o.status)).reduce((s, o) => s + o.total_price, 0);
+
+  const stats = await API.get('/api/vendor/dashboard/stats');
+
+  document.getElementById('store-header').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:16px;">
+      <div>
+        <h2>${esc(vendor.shop_name)}</h2>
+        <p>${esc(vendor.owner_name)} &middot; ${esc((vendor.business && vendor.business.city) || 'India')}</p>
+      </div>
+      <div>${statusBadge(vendor.status)}</div>
+    </div>
+    <div class="store-stats">
+      <div class="store-stat"><div class="store-stat-val">${activeProducts.length}</div><div class="store-stat-label">Active Products</div></div>
+      <div class="store-stat"><div class="store-stat-val">${orders.length}</div><div class="store-stat-label">Total Orders</div></div>
+      <div class="store-stat"><div class="store-stat-val">${fmtCurrency(totalRevenue)}</div><div class="store-stat-label">Revenue</div></div>
+      <div class="store-stat"><div class="store-stat-val">${vendor.commission_rate || 10}%</div><div class="store-stat-label">Commission Rate</div></div>
+    </div>
+  `;
+
+  const cats = [...new Set(activeProducts.map(p => p.category).filter(Boolean))];
+  const catSel = document.getElementById('store-cat');
+  cats.forEach(c => catSel.innerHTML += `<option value="${esc(c)}">${esc(c)}</option>`);
+
+  window.renderStore = function () {
+    const search = document.getElementById('store-search').value.toLowerCase();
+    const cat = document.getElementById('store-cat').value;
+    const sort = document.getElementById('store-sort').value;
+
+    let products = activeProducts.filter(p => {
+      const ms = !search || p.title.toLowerCase().includes(search) || (p.brand || '').toLowerCase().includes(search) || (p.tags || '').toLowerCase().includes(search);
+      const mc = !cat || p.category === cat;
+      return ms && mc;
+    });
+
+    if (sort === 'price_low') products.sort((a, b) => a.price - b.price);
+    else if (sort === 'price_high') products.sort((a, b) => b.price - a.price);
+    else if (sort === 'name') products.sort((a, b) => a.title.localeCompare(b.title));
+    else products.sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+
+    const container = document.getElementById('store-products');
+    const empty = document.getElementById('store-empty');
+
+    if (products.length === 0) {
+      container.innerHTML = '';
+      empty.style.display = 'block';
+      return;
+    }
+    empty.style.display = 'none';
+    container.innerHTML = products.map(p => {
+      const img = p.images && p.images[0];
+      const discount = p.compare_at_price && p.compare_at_price > p.price ? Math.round((1 - p.price / p.compare_at_price) * 100) : 0;
+      return `<div class="store-product-card">
+        <div class="store-img">
+          ${img ? `<img src="${esc(img)}" alt="${esc(p.title)}">` : '<span class="placeholder"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-muted);"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg></span>'}
+        </div>
+        <div class="store-body">
+          ${p.is_featured ? '<span class="badge badge-info" style="margin-bottom:6px;">Featured</span>' : ''}
+          <div class="store-title">${esc(p.title)}</div>
+          <div class="store-price">
+            ${fmtCurrency(p.price)}
+            ${p.compare_at_price ? `<s>${fmtCurrency(p.compare_at_price)}</s>` : ''}
+            ${discount > 0 ? `<span class="badge badge-danger" style="margin-left:6px;">${discount}% OFF</span>` : ''}
+          </div>
+          <div class="store-meta">
+            ${p.brand ? `<span class="store-brand">${esc(p.brand)}</span>` : ''}
+            ${p.category ? `<span class="badge badge-info">${esc(p.category)}</span>` : ''}
+            ${p.quantity > 0 ? `<span class="store-stock">In Stock: ${p.quantity}</span>` : '<span class="badge badge-danger">Out of Stock</span>'}
+          </div>
+          ${p.sku ? `<div style="font-size:11px;color:var(--text-muted);margin-top:4px;">SKU: ${esc(p.sku)}</div>` : ''}
+          <div class="action-buttons" style="margin-top:12px;">
+            <a href="products.html?edit=${p.id}" class="btn btn-sm btn-primary">Edit</a>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+  };
+
+  renderStore();
+})();
+</script>
+</body>
+</html>

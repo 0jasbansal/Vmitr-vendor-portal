@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Support - VMITR CART Vendor Portal</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+.ticket-chat{max-height:400px;overflow-y:auto;padding:16px;background:var(--cream);border-radius:var(--radius);margin-bottom:16px;}
+.chat-msg{padding:12px 16px;border-radius:var(--radius);margin-bottom:12px;max-width:80%;}
+.chat-msg.vendor{background:var(--orange-light);border:1px solid #f5c4a0;margin-left:auto;}
+.chat-msg.admin{background:var(--white);border:1px solid var(--border);}
+.chat-sender{font-size:11px;font-weight:600;color:var(--text-muted);margin-bottom:4px;}
+.chat-text{font-size:14px;color:var(--text);}
+.chat-time{font-size:11px;color:var(--text-muted);margin-top:4px;text-align:right;}
+</style>
+</head>
+<body>
+<div id="navbar"></div>
+<div class="container">
+  <div class="page-header">
+    <h1>Support Center</h1>
+    <p>Get help with your vendor account, orders, and payments</p>
+  </div>
+  <div id="alert-area"></div>
+
+  <div id="tickets-view">
+    <div class="card" style="margin-bottom:24px;">
+      <h2>Create New Support Ticket</h2>
+      <form onsubmit="createTicket(event)">
+        <div class="form-row">
+          <div class="form-group">
+            <label>Subject *</label>
+            <input type="text" id="t-subject" required placeholder="Brief description of your issue">
+          </div>
+          <div class="form-group">
+            <label>Category *</label>
+            <select id="t-category">
+              <option value="general">General</option>
+              <option value="orders">Orders</option>
+              <option value="payments">Payments</option>
+              <option value="products">Products</option>
+              <option value="technical">Technical</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Priority</label>
+            <select id="t-priority">
+              <option value="low">Low</option>
+              <option value="medium" selected>Medium</option>
+              <option value="high">High</option>
+              <option value="urgent">Urgent</option>
+            </select>
+          </div>
+          <div class="form-group"></div>
+        </div>
+        <div class="form-group">
+          <label>Message *</label>
+          <textarea id="t-message" rows="4" required placeholder="Describe your issue in detail..."></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">Submit Ticket</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="export-bar">
+        <h2>My Support Tickets</h2>
+        <div class="filter-bar" style="margin-bottom:0;">
+          <button class="btn btn-sm btn-primary" onclick="setFilter('')">All</button>
+          <button class="btn btn-sm btn-outline" onclick="setFilter('open')">Open</button>
+          <button class="btn btn-sm btn-outline" onclick="setFilter('in_progress')">In Progress</button>
+          <button class="btn btn-sm btn-outline" onclick="setFilter('resolved')">Resolved</button>
+        </div>
+      </div>
+      <div id="tickets-table"></div>
+    </div>
+  </div>
+
+  <div id="ticket-detail" style="display:none;">
+    <div class="card">
+      <div class="export-bar">
+        <div>
+          <h2 id="td-subject">Ticket</h2>
+          <div id="td-meta" style="font-size:13px;color:var(--text-muted);margin-top:4px;"></div>
+        </div>
+        <button class="btn btn-outline" onclick="showTicketList()">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 6px;"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+          Back to Tickets
+        </button>
+      </div>
+      <div class="ticket-chat" id="td-chat"></div>
+      <form onsubmit="sendReply(event)" id="reply-form">
+        <input type="hidden" id="td-ticket-id">
+        <div class="form-group">
+          <label>Your Reply</label>
+          <textarea id="td-reply" rows="3" required placeholder="Type your message..."></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">Send Reply</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script src="assets/app.js"></script>
+<script>
+if (!requireLogin()) throw '';
+
+(async () => {
+  await renderNav('vendor-support.html');
+
+  const vendor = await fetchVendor();
+  if (!vendor) return;
+  const vendorId = vendor.id;
+  let currentFilter = '';
+
+  async function getTickets() {
+    const params = currentFilter ? '?status=' + currentFilter : '';
+    const data = await API.get('/api/vendor/support/' + params);
+    return Array.isArray(data) ? data : [];
+  }
+
+  window.setFilter = function (f) {
+    currentFilter = f;
+    renderTickets();
+  };
+
+  async function renderTickets() {
+    const tickets = await getTickets();
+    if (tickets.length === 0) {
+      document.getElementById('tickets-table').innerHTML = '<p class="text-muted">No support tickets yet. Create one above if you need help.</p>';
+      return;
+    }
+    document.getElementById('tickets-table').innerHTML = `<div class="table-responsive"><table class="data-table">
+      <thead><tr><th>#</th><th>Subject</th><th>Category</th><th>Priority</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead>
+      <tbody>${tickets.sort((a, b) => b.id - a.id).map(t => {
+        const pCls = { low: 'info', medium: 'warning', high: 'warning', urgent: 'danger' }[t.priority] || 'warning';
+        return `<tr>
+          <td>#${t.id}</td>
+          <td><strong>${esc(t.subject)}</strong></td>
+          <td>${esc(t.category)}</td>
+          <td><span class="badge badge-${pCls}">${t.priority.charAt(0).toUpperCase() + t.priority.slice(1)}</span></td>
+          <td>${statusBadge(t.status)}</td>
+          <td>${fmtDate(t.created_at)}</td>
+          <td><button class="btn btn-sm btn-link" onclick="viewTicket(${t.id})">View / Reply</button></td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table></div>`;
+  }
+
+  window.createTicket = async function (e) {
+    e.preventDefault();
+    const subject = document.getElementById('t-subject').value.trim();
+    const message = document.getElementById('t-message').value.trim();
+    if (!subject || !message) return showAlert('error', 'Subject and message are required.');
+    const data = {
+      subject,
+      category: document.getElementById('t-category').value,
+      priority: document.getElementById('t-priority').value,
+      message,
+    };
+    await API.post('/api/vendor/support/', data);
+    showAlert('success', 'Support ticket created. We\'ll respond within 24 hours.');
+    document.getElementById('t-subject').value = '';
+    document.getElementById('t-message').value = '';
+    await renderTickets();
+  };
+
+  window.viewTicket = async function (id) {
+    const t = await API.get('/api/vendor/support/' + id);
+    if (!t) return;
+    document.getElementById('tickets-view').style.display = 'none';
+    document.getElementById('ticket-detail').style.display = 'block';
+    document.getElementById('td-subject').textContent = '#' + t.id + ' — ' + t.subject;
+    document.getElementById('td-meta').innerHTML = `Category: ${esc(t.category)} &middot; Priority: ${esc(t.priority)} &middot; Status: ${statusBadge(t.status)}`;
+    document.getElementById('td-ticket-id').value = id;
+
+    const msgs = t.messages || [];
+    document.getElementById('td-chat').innerHTML = msgs.map(m => {
+      const isVendor = m.sender_type === 'vendor';
+      return `<div class="chat-msg ${isVendor ? 'vendor' : 'admin'}">
+        <div class="chat-sender">${isVendor ? 'You' : 'Support Team'}</div>
+        <div class="chat-text">${esc(m.message)}</div>
+        <div class="chat-time">${fmtDateTime(m.created_at)}</div>
+      </div>`;
+    }).join('') || '<p class="text-muted">No messages yet.</p>';
+
+    const chat = document.getElementById('td-chat');
+    chat.scrollTop = chat.scrollHeight;
+  };
+
+  window.sendReply = async function (e) {
+    e.preventDefault();
+    const id = parseInt(document.getElementById('td-ticket-id').value);
+    const message = document.getElementById('td-reply').value.trim();
+    if (!message) return;
+    await API.post('/api/vendor/support/' + id + '/reply', { message });
+    document.getElementById('td-reply').value = '';
+    showAlert('success', 'Reply sent.', 'alert-area');
+    await viewTicket(id);
+  };
+
+  window.showTicketList = function () {
+    document.getElementById('tickets-view').style.display = 'block';
+    document.getElementById('ticket-detail').style.display = 'none';
+    renderTickets();
+  };
+
+  renderTickets();
+})();
+</script>
+</body>
+</html>

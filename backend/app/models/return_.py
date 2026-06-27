@@ -30,3 +30,5 @@ class VendorReturn(Base):
     shiprocket_awb: Mapped[str | None] = mapped_column(String(50), nullable=True)
     shiprocket_label_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     shiprocket_status: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    return_type: Mapped[str] = mapped_column(String(50), default="refund", server_default="refund")
+    damaged_photo_url: Mapped[str | None] = mapped_column(Text, nullable=True)

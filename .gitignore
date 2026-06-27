@@ -39,3 +39,6 @@ backend/venv/
 backend/.venv/
 backend/*.egg-info/
 backend/.pytest_cache/
+backend/uploads/
+*.db
+backend/*.db

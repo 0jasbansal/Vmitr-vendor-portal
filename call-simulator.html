@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VMITR CART - Order Confirmation Call Simulator</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  body {
+    background: radial-gradient(circle at top left, #1e1b4b, #0f172a);
+    color: #f1f5f9;
+    min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  .sim-container {
+    max-width: 900px;
+    margin: 60px auto;
+    padding: 0 20px;
+  }
+  .sim-header {
+    text-align: center;
+    margin-bottom: 40px;
+  }
+  .sim-header h1 {
+    font-size: 32px;
+    font-weight: 800;
+    background: linear-gradient(135deg, #6366f1, #a855f7);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 8px;
+  }
+  .sim-header p {
+    color: #94a3b8;
+    font-size: 16px;
+  }
+  .call-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 24px;
+    margin-top: 30px;
+  }
+  .call-card {
+    background: rgba(30, 41, 59, 0.7);
+    border: 1px solid rgba(99, 102, 241, 0.2);
+    border-radius: 16px;
+    padding: 24px;
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+    backdrop-filter: blur(12px);
+    transition: all 0.3s ease;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+  }
+  .call-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(99, 102, 241, 0.4);
+    box-shadow: 0 20px 25px -5px rgba(99, 102, 241, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.2);
+  }
+  .pulse-icon {
+    width: 60px;
+    height: 60px;
+    background: rgba(99, 102, 241, 0.2);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 16px auto;
+    position: relative;
+    color: #818cf8;
+  }
+  .pulse-icon::after {
+    content: '';
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    border: 2px solid #818cf8;
+    border-radius: 50%;
+    animation: pulse 1.5s infinite;
+  }
+  @keyframes pulse {
+    0% { transform: scale(1); opacity: 0.8; }
+    100% { transform: scale(1.6); opacity: 0; }
+  }
+  .caller-info {
+    text-align: center;
+    margin-bottom: 20px;
+  }
+  .caller-name {
+    font-size: 18px;
+    font-weight: 700;
+    color: #ffffff;
+    margin-bottom: 4px;
+  }
+  .caller-phone {
+    color: #94a3b8;
+    font-size: 14px;
+    margin-bottom: 6px;
+  }
+  .order-tag {
+    display: inline-block;
+    padding: 3px 8px;
+    background: rgba(168, 85, 247, 0.2);
+    border: 1px solid rgba(168, 85, 247, 0.4);
+    color: #c084fc;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .action-buttons {
+    display: flex;
+    gap: 12px;
+    margin-top: auto;
+  }
+  .btn-sim {
+    flex: 1;
+    padding: 10px;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .btn-sim-confirm {
+    background: #059669;
+    color: white;
+  }
+  .btn-sim-confirm:hover {
+    background: #047857;
+  }
+  .btn-sim-cancel {
+    background: #dc2626;
+    color: white;
+  }
+  .btn-sim-cancel:hover {
+    background: #b91c1c;
+  }
+  .no-calls {
+    text-align: center;
+    padding: 60px 40px;
+    background: rgba(30, 41, 59, 0.3);
+    border: 1px dashed rgba(148, 163, 184, 0.2);
+    border-radius: 16px;
+    color: #94a3b8;
+    grid-column: 1 / -1;
+  }
+</style>
+</head>
+<body>
+
+<div class="sim-container">
+  <div class="sim-header">
+    <h1>VMITR CART</h1>
+    <h2>Order Confirmation Call Simulator</h2>
+    <p>Simulate customer keypress response for mock outgoing voice calls</p>
+  </div>
+
+  <div id="alert-area"></div>
+
+  <div class="call-grid" id="calls-list">
+    <div class="no-calls">
+      <p style="font-size: 16px; margin: 0 0 10px 0;">No active simulated calls.</p>
+      <small style="color: #64748b;">Place a new Shopify order (ingested via the webhook) to trigger an automatic voice call.</small>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_BASE = '';
+
+function showAlert(type, msg) {
+  const area = document.getElementById('alert-area');
+  const alertCls = type === 'success' ? 'alert-success' : 'alert-error';
+  area.innerHTML = `<div class="alert ${alertCls}">${escapeHtml(msg)}</div>`;
+  setTimeout(() => { area.innerHTML = ''; }, 4000);
+}
+
+function escapeHtml(s) {
+  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+async function fetchActiveCalls() {
+  try {
+    const res = await fetch(`${API_BASE}/api/orders/confirm-call/simulator/active`);
+    if (!res.ok) throw new Error("Failed to load calls");
+    const calls = await res.json();
+    renderCalls(calls);
+  } catch (err) {
+    console.error("Error fetching calls:", err);
+  }
+}
+
+function renderCalls(calls) {
+  const container = document.getElementById('calls-list');
+  if (calls.length === 0) {
+    container.innerHTML = `
+      <div class="no-calls">
+        <p style="font-size: 16px; margin: 0 0 10px 0;">No active simulated calls.</p>
+        <small style="color: #64748b;">Place a new Shopify order (ingested via the webhook) to trigger an automatic voice call.</small>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = calls.map(c => `
+    <div class="call-card" id="call-${c.call_sid}">
+      <div class="pulse-icon">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.94.725l.548 2.2a1 1 0 01-.321.988l-1.305.98a10.582 10.582 0 004.872 4.872l.98-1.305a1 1 0 01.988-.321l2.2.548a1 1 0 01.725.94V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
+        </svg>
+      </div>
+      <div class="caller-info">
+        <div class="caller-name">${escapeHtml(c.customer_name)}</div>
+        <div class="caller-phone">${escapeHtml(c.phone)}</div>
+        <span class="order-tag">Order ${escapeHtml(c.shopify_order_id)}</span>
+      </div>
+      <div class="action-buttons">
+        <button class="btn-sim btn-sim-confirm" onclick="respondCall('${c.call_sid}', '1')">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+          </svg>
+          Press 1 (Confirm)
+        </button>
+        <button class="btn-sim btn-sim-cancel" onclick="respondCall('${c.call_sid}', '2')">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+          Press 2 (Cancel)
+        </button>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function respondCall(callSid, digits) {
+  try {
+    const res = await fetch(`${API_BASE}/api/orders/confirm-call/simulator/respond`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ call_sid: callSid, digits: digits })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Failed to submit response");
+    
+    showAlert('success', `Call responded. Order ${data.shopify_order_id} has been ${data.result.toUpperCase()}!`);
+    fetchActiveCalls();
+  } catch (err) {
+    showAlert('error', err.message);
+  }
+}
+
+// Start polling
+fetchActiveCalls();
+setInterval(fetchActiveCalls, 2000);
+</script>
+
+</body>
+</html>

@@ -31,6 +31,8 @@ class OrderResponse(BaseModel):
     shipping_zip: Optional[str] = None
     shipping_country: Optional[str] = None
     shipping_phone: Optional[str] = None
+    buyer_company: Optional[str] = None
+    buyer_gstin: Optional[str] = None
     total_price: float
     subtotal_price: float
     shipping_price: float
@@ -41,6 +43,9 @@ class OrderResponse(BaseModel):
     tracking_number: Optional[str] = None
     tracking_url: Optional[str] = None
     notes: Optional[str] = None
+    is_dropship: bool = False
+    reseller_id: Optional[int] = None
+    reseller_shop_name: Optional[str] = None
     ordered_at: Optional[datetime] = None
     items: List[OrderItemResponse] = []
 

@@ -1,6 +1,6 @@
 const STORE_NAME = 'VMITR CART';
 const ADMIN_EMAIL = 'support@vmitrcart.com';
-const API_BASE = 'http://localhost:8000';
+const API_BASE = '';
 
 const API = {
   async request(method, path, body) {

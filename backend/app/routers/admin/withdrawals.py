@@ -41,6 +41,21 @@ async def update_withdrawal_status(
     if not req:
         raise HTTPException(status_code=404, detail="Withdrawal request not found")
         
+    if status_update.status == "approved" and req.status != "approved":
+        from decimal import Decimal
+        from app.services import ledger_service
+        await ledger_service.post_ledger_entry(
+            db=db,
+            vendor_id=req.vendor_id,
+            entry_type="withdrawal_debit",
+            credit=Decimal('0.00'),
+            debit=req.amount,
+            status="cleared",
+            description=f"Withdrawal request approved (Ref: {status_update.transaction_ref or 'N/A'})",
+            withdrawal_id=req.id,
+            created_by=f"admin:{current_admin.username}"
+        )
+
     req.status = status_update.status
     req.admin_notes = status_update.admin_notes
     req.transaction_ref = status_update.transaction_ref

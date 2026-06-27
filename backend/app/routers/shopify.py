@@ -7,7 +7,7 @@ import os
 import httpx
 from decimal import Decimal
 from datetime import datetime
-from fastapi import APIRouter, Depends, HTTPException, Request, Header
+from fastapi import APIRouter, Depends, HTTPException, Request, Header, BackgroundTasks
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,6 +15,7 @@ from app.database import get_db
 from app.config import settings
 from app.models.product import VendorProduct
 from app.models.order import VendorOrder, VendorOrderItem
+from app.services.call_service import call_service
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -141,6 +142,7 @@ async def shopify_oauth_callback(code: str, shop: str):
 @router.post("/webhooks/orders/create")
 async def shopify_order_created_webhook(
     request: Request,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     x_shopify_hmac_sha256: str = Header(None)
 ):
@@ -218,6 +220,15 @@ async def shopify_order_created_webhook(
         shipping_country = shipping.get("country")
         shipping_phone = shipping.get("phone")
         
+        # B2B buyer extraction
+        buyer_company = shipping.get("company") or (order_data.get("billing_address", {}) or {}).get("company")
+        buyer_gstin = None
+        note_attributes = order_data.get("note_attributes", []) or []
+        for attr in note_attributes:
+            if isinstance(attr, dict) and attr.get("name", "").upper() in ("GSTIN", "GST", "GST ID", "TAX ID", "TAX REGISTRATION NUMBER", "BUSINESS TAX ID"):
+                buyer_gstin = attr.get("value")
+                break
+        
         financial_status = order_data.get("financial_status", "pending")
         fulfillment_status = order_data.get("fulfillment_status") or "unfulfilled"
         
@@ -250,6 +261,8 @@ async def shopify_order_created_webhook(
             shipping_zip=shipping_zip,
             shipping_country=shipping_country,
             shipping_phone=shipping_phone,
+            buyer_company=buyer_company,
+            buyer_gstin=buyer_gstin,
             subtotal_price=vendor_subtotal,
             total_price=vendor_subtotal,
             financial_status=financial_status,
@@ -281,5 +294,17 @@ async def shopify_order_created_webhook(
         created_orders.append(vendor_id)
         
     await db.commit()
+    
+    # Trigger confirmation call if a phone number exists
+    customer = order_data.get("customer", {}) or {}
+    shipping = order_data.get("shipping_address", {}) or {}
+    customer_phone = customer.get("phone") or shipping.get("phone") or (order_data.get("billing_address", {}) or {}).get("phone")
+    customer_name = f"{customer.get('first_name', '')} {customer.get('last_name', '')}".strip() or "Guest Customer"
+    
+    if customer_phone:
+        background_tasks.add_task(call_service.trigger_confirmation_call, db, shopify_order_id, customer_phone, customer_name)
+    else:
+        logger.warning(f"No phone number found for order {shopify_order_id}. Automatic confirmation call skipped.")
+
     logger.info(f"Successfully processed order {shopify_order_id}. Split created for vendor IDs: {created_orders}")
     return {"status": "success", "synced_vendors": created_orders}

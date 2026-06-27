@@ -1,7 +1,7 @@
 from __future__ import annotations
 from datetime import datetime
 from decimal import Decimal
-from sqlalchemy import DateTime, ForeignKey, Integer, Numeric, String, Text, func
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, Numeric, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 from app.models.base import Base
 
@@ -31,6 +31,12 @@ class VendorOrder(Base):
     tracking_number: Mapped[str | None] = mapped_column(String(100), nullable=True)
     tracking_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     shopify_order_id: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    buyer_company: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    buyer_gstin: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    confirmation_status: Mapped[str] = mapped_column(String(50), default="pending_call", server_default="pending_call")
+    confirmation_call_sid: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    is_dropship: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    reseller_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     ordered_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

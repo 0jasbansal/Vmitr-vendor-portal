@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     CORS_ORIGINS: str = "http://localhost:3000,http://localhost:5500,http://localhost:5173,http://localhost:8000"
     SHIPROCKET_EMAIL: str = ""
     SHIPROCKET_PASSWORD: str = ""
+    TWILIO_ACCOUNT_SID: Optional[str] = ""
+    TWILIO_AUTH_TOKEN: Optional[str] = ""
+    TWILIO_PHONE_NUMBER: Optional[str] = ""
 
     @property
     def DATABASE_URL(self) -> str:

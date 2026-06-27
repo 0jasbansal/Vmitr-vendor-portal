@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Platform Service Invoice - VMITR CART</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+body { background: #ffffff; color: #111827; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; line-height: 1.5; padding: 0; margin: 0; }
+.invoice-wrapper { max-width: 800px; margin: 30px auto; padding: 40px; border: 1px solid #e5e7eb; border-radius: 8px; background: #ffffff; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+.invoice-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #1e3a8a; padding-bottom: 24px; margin-bottom: 30px; }
+.brand-title { font-size: 28px; font-weight: 800; color: #1e3a8a; margin: 0; }
+.brand-sub { font-size: 13px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5px; }
+.invoice-title-block { text-align: right; }
+.invoice-label { font-size: 22px; font-weight: 700; color: #1e3a8a; text-transform: uppercase; margin: 0; }
+.invoice-meta { font-size: 14px; color: #374151; margin-top: 8px; }
+.invoice-meta td { padding: 2px 0; }
+.invoice-meta td:first-child { font-weight: 600; color: #6b7280; padding-right: 16px; text-align: left; }
+.invoice-meta td:last-child { text-align: right; }
+.address-section { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-bottom: 35px; }
+.address-box h3 { font-size: 12px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; border-bottom: 1px solid #e5e7eb; padding-bottom: 6px; font-weight: 700; }
+.address-box p { font-size: 14px; margin: 3px 0; color: #111827; }
+.invoice-table { width: 100%; border-collapse: collapse; margin-bottom: 30px; font-size: 14px; }
+.invoice-table th { background: #f9fafb; color: #374151; font-weight: 700; text-transform: uppercase; font-size: 11px; letter-spacing: 0.5px; padding: 12px; border-bottom: 2px solid #e5e7eb; text-align: left; }
+.invoice-table td { padding: 12px; border-bottom: 1px solid #e5e7eb; vertical-align: middle; }
+.invoice-table th:last-child, .invoice-table td:last-child { text-align: right; }
+.invoice-table th:nth-child(3), .invoice-table td:nth-child(3) { text-align: right; }
+.invoice-summary { display: flex; justify-content: flex-end; margin-top: 20px; }
+.summary-table { width: 320px; font-size: 14px; }
+.summary-table td { padding: 6px 12px; }
+.summary-table tr.total-row td { font-weight: 700; font-size: 16px; border-top: 2px solid #1e3a8a; color: #1e3a8a; padding-top: 10px; }
+.summary-table td:last-child { text-align: right; }
+.invoice-footer { border-top: 1px solid #e5e7eb; padding-top: 20px; margin-top: 40px; text-align: center; font-size: 12px; color: #6b7280; }
+.invoice-actions { display: flex; justify-content: center; gap: 12px; margin-bottom: 30px; }
+.status-banner { display: inline-block; padding: 6px 16px; border-radius: 4px; font-size: 13px; font-weight: 700; margin-top: 10px; text-transform: uppercase; }
+.banner-settled { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
+.banner-cancelled { background: #f3f4f6; color: #374151; border: 1px solid #e5e7eb; }
+
+@media print {
+  body { background: #ffffff; padding: 0; }
+  .invoice-wrapper { border: none; box-shadow: none; margin: 0; padding: 0; max-width: 100%; }
+  .no-print { display: none !important; }
+}
+</style>
+</head>
+<body>
+
+<div class="container no-print" style="max-width: 800px; margin-top: 20px; padding: 0 40px;">
+  <div class="invoice-actions">
+    <button class="btn btn-primary" onclick="window.print()">
+      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 6px;"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+      Print Invoice
+    </button>
+    <button class="btn btn-outline" onclick="window.close()">Close Window</button>
+  </div>
+</div>
+
+<div class="invoice-wrapper" id="invoice-content">
+  <p style="text-align: center; color: #6b7280;">Loading platform service invoice...</p>
+</div>
+
+<script src="assets/app.js"></script>
+<script>
+(async () => {
+  if (!requireLogin()) throw '';
+  
+  const params = new URLSearchParams(location.search);
+  const orderId = params.get('id');
+  if (!orderId) {
+    document.getElementById('invoice-content').innerHTML = '<p style="text-align: center; color: #b91c1c;">Error: No order ID provided.</p>';
+    return;
+  }
+
+  try {
+    const o = await API.get('/api/vendor/orders/' + orderId);
+    const vendor = getCurrentVendor();
+    
+    // VMITR Platform Business Details (Service Provider)
+    const platformName = "VMITR CART OPERATOR";
+    const platformGSTIN = "07AAACV1234A1Z0";
+    const platformPAN = "AAACV1234A";
+    const platformAddress = "123 E-Commerce Tech Park, Sector 62";
+    const platformCityState = "Noida, Uttar Pradesh 201301";
+    
+    // Vendor Business Details (Service Receiver / Buyer)
+    const vendorBusinessName = vendor.business_details?.business_name || vendor.shop_name;
+    const vendorGSTIN = vendor.business_details?.gst_number || "N/A";
+    const vendorPAN = vendor.business_details?.pan_number || "N/A";
+    const vendorAddress = vendor.business_details?.business_address || "N/A";
+    const vendorCityState = `${vendor.business_details?.business_city || ''}, ${vendor.business_details?.business_state || ''} ${vendor.business_details?.business_zip || ''}`.trim() || "N/A";
+    
+    // Math Calculations
+    const price = o.total_price;
+    const commRate = vendor.commission_rate !== null ? parseFloat(vendor.commission_rate) : 10.0;
+    
+    // Commission = 10% + 20rs flat
+    const baseCommission = (price * (commRate / 100.0)) + 20.00;
+    const shippingFee = 60.00;
+    const tcsTdsCompliance = price * 0.02; // 1% TCS + 1% TDS
+    
+    // GST on Platform Services (18% GST on Commission and Shipping fees)
+    const serviceFeeSubtotal = baseCommission + shippingFee;
+    const gstRate = 0.18;
+    const cgstSgstRate = 0.09;
+    
+    // Split GST
+    const platformState = "Uttar Pradesh".toLowerCase();
+    const vendorState = (vendor.business_details?.business_state || "").toLowerCase().trim();
+    const isIntraState = vendorState && (vendorState === platformState);
+    
+    const gstAmount = serviceFeeSubtotal * gstRate;
+    const cgstAmount = serviceFeeSubtotal * cgstSgstRate;
+    const sgstAmount = cgstAmount;
+    const igstAmount = gstAmount;
+    
+    const totalPlatformCharge = serviceFeeSubtotal + gstAmount + tcsTdsCompliance;
+    
+    let statusBannerClass = "banner-settled";
+    let statusLabel = "Settled - Paid";
+    if (o.status === 'cancelled') {
+      statusBannerClass = "banner-cancelled";
+      statusLabel = "Cancelled";
+    }
+
+    document.getElementById('invoice-content').innerHTML = `
+      <div class="invoice-header">
+        <div>
+          <h1 class="brand-title">${esc(STORE_NAME)}</h1>
+          <span class="brand-sub">Platform Service B2B Invoice</span>
+        </div>
+        <div class="invoice-title-block">
+          <h2 class="invoice-label" style="color: #1e3a8a;">B2B Tax Invoice</h2>
+          <div class="status-banner ${statusBannerClass}">${statusLabel}</div>
+          <table class="invoice-meta" style="margin-left: auto; margin-top: 16px;">
+            <tr>
+              <td>Invoice No:</td>
+              <td><strong>SRV-INV-${o.order_name.replace('#', '')}</strong></td>
+            </tr>
+            <tr>
+              <td>Reference Order:</td>
+              <td>INV-${o.order_name.replace('#', '')}</td>
+            </tr>
+            <tr>
+              <td>Invoice Date:</td>
+              <td>${fmtDate(o.ordered_at)}</td>
+            </tr>
+          </table>
+        </div>
+      </div>
+
+      <div class="address-section">
+        <div class="address-box">
+          <h3>Service Provider (Seller)</h3>
+          <p><strong>${esc(platformName)}</strong></p>
+          <p>GSTIN: ${esc(platformGSTIN)}</p>
+          <p>PAN: ${esc(platformPAN)}</p>
+          <p>${esc(platformAddress)}</p>
+          <p>${esc(platformCityState)}</p>
+        </div>
+        <div class="address-box">
+          <h3>Service Receiver (Buyer / Vendor)</h3>
+          <p><strong>${esc(vendorBusinessName)}</strong></p>
+          <p>GSTIN: ${esc(vendorGSTIN)}</p>
+          <p>PAN: ${esc(vendorPAN)}</p>
+          <p>${esc(vendorAddress)}</p>
+          <p>${esc(vendorCityState)}</p>
+          <p>Contact Email: ${esc(vendor.email || '')}</p>
+        </div>
+      </div>
+
+      <table class="invoice-table">
+        <thead>
+          <tr>
+            <th>Description of Services</th>
+            <th>SAC Code</th>
+            <th style="text-align: right;">Taxable Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              <strong>Platform Commission Fee</strong><br>
+              <small style="color: #6b7280;">Marketplace facilitation fee (${commRate}% commission + ₹20 flat fee) on Order ${o.order_name}</small>
+            </td>
+            <td>996111</td>
+            <td style="text-align: right;">${fmtCurrency(baseCommission)}</td>
+          </tr>
+          <tr>
+            <td>
+              <strong>Forward Shipping Logistics</strong><br>
+              <small style="color: #6b7280;">Shiprocket delivery aggregation service charge</small>
+            </td>
+            <td>996511</td>
+            <td style="text-align: right;">${fmtCurrency(shippingFee)}</td>
+          </tr>
+          <tr>
+            <td>
+              <strong>Government Tax Compliance (TCS & TDS Collection)</strong><br>
+              <small style="color: #6b7280;">1% TCS under GST + 1% TDS under Income Tax Act on Gross Value of ${fmtCurrency(price)}</small>
+            </td>
+            <td>-</td>
+            <td style="text-align: right;">${fmtCurrency(tcsTdsCompliance)}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="invoice-summary">
+        <table class="summary-table">
+          <tr>
+            <td>Service Fee Subtotal</td>
+            <td>${fmtCurrency(serviceFeeSubtotal)}</td>
+          </tr>
+          ${isIntraState ? `
+            <tr>
+              <td style="font-size: 12px; color: #6b7280; padding-top: 2px; padding-bottom: 2px;">CGST (9% on Services)</td>
+              <td style="font-size: 12px; color: #6b7280; padding-top: 2px; padding-bottom: 2px;">${fmtCurrency(cgstAmount)}</td>
+            </tr>
+            <tr>
+              <td style="font-size: 12px; color: #6b7280; padding-top: 2px; padding-bottom: 2px;">SGST (9% on Services)</td>
+              <td style="font-size: 12px; color: #6b7280; padding-top: 2px; padding-bottom: 2px;">${fmtCurrency(sgstAmount)}</td>
+            </tr>
+          ` : `
+            <tr>
+              <td style="font-size: 12px; color: #6b7280; padding-top: 2px; padding-bottom: 2px;">IGST (18% on Services)</td>
+              <td style="font-size: 12px; color: #6b7280; padding-top: 2px; padding-bottom: 2px;">${fmtCurrency(igstAmount)}</td>
+            </tr>
+          `}
+          <tr>
+            <td>TCS & TDS Compliance</td>
+            <td>${fmtCurrency(tcsTdsCompliance)}</td>
+          </tr>
+          <tr class="total-row">
+            <td>Total Invoice Charges</td>
+            <td>${fmtCurrency(totalPlatformCharge)}</td>
+          </tr>
+        </table>
+      </div>
+
+      <div class="invoice-footer">
+        <p>This is a B2B tax invoice generated for services provided by the marketplace operator to the registered vendor partner.</p>
+        <p>This document is computer-generated and is legally valid without a signature. All amounts are settled directly via platform account balance deductions.</p>
+      </div>
+    `;
+  } catch (err) {
+    document.getElementById('invoice-content').innerHTML = `<p style="text-align: center; color: #b91c1c;">Failed to load platform service invoice details: ${esc(err.message)}</p>`;
+  }
+})();
+</script>
+</body>
+</html>

@@ -3,6 +3,7 @@ from app.models.admin import AdminUser
 from app.models.base import Base
 from app.models.category import ProductCategory, VendorProductCategory
 from app.models.coupon import VendorCoupon
+from app.models.ledger import VendorLedger
 from app.models.notification import VendorNotification
 from app.models.order import VendorOrder, VendorOrderItem
 from app.models.payout import VendorPayout
@@ -23,4 +24,5 @@ __all__ = [
     "VendorReturn", "SupportTicket", "SupportTicketMessage",
     "WithdrawalRequest", "ShippingZone", "ShippingRate", "Settlement",
     "VendorNotification", "ActivityLog", "PlatformSetting", "PasswordReset",
+    "VendorLedger",
 ]

@@ -78,32 +78,34 @@ body { background: #ffffff; color: #111827; font-family: -apple-system, BlinkMac
     const o = await API.get('/api/vendor/orders/' + orderId);
     const vendor = getCurrentVendor();
     
+    const isB2B = !!(o.buyer_gstin || o.buyer_company);
+    
     // Determine Invoice Type and Status Banner based on rules
-    let invoiceType = "Tax Invoice";
+    let invoiceType = isB2B ? "B2B Tax Invoice" : "Tax Invoice";
     let statusClass = "banner-pending";
     let statusLabel = "COD - Pending Collection";
     
     if (o.financial_status === 'paid') {
-      invoiceType = "Tax Invoice";
+      invoiceType = isB2B ? "B2B Tax Invoice" : "Tax Invoice";
       statusClass = "banner-paid";
       statusLabel = "PAID";
     } else {
       // Unpaid / COD
       if (o.status === 'pending') {
-        invoiceType = "Proforma Invoice";
+        invoiceType = isB2B ? "B2B Proforma Invoice" : "Proforma Invoice";
         statusClass = "banner-draft";
         statusLabel = "DRAFT / UNPAID";
       } else if (o.status === 'cancelled') {
-        invoiceType = "Cancelled Invoice";
+        invoiceType = isB2B ? "B2B Cancelled Invoice" : "Cancelled Invoice";
         statusClass = "banner-cancelled";
         statusLabel = "CANCELLED";
       } else if (o.status === 'delivered') {
-        invoiceType = "Tax Invoice";
+        invoiceType = isB2B ? "B2B Tax Invoice" : "Tax Invoice";
         statusClass = "banner-paid";
         statusLabel = "PAID (COD Collected)";
       } else {
         // processing, shipped
-        invoiceType = "Tax Invoice";
+        invoiceType = isB2B ? "B2B Tax Invoice" : "Tax Invoice";
         statusClass = "banner-pending";
         statusLabel = "COD - Pending Collection";
       }
@@ -111,6 +113,15 @@ body { background: #ffffff; color: #111827; font-family: -apple-system, BlinkMac
 
     const items = o.items || [];
     
+    // Tax breakdown calculation (backward calculation, 18% inclusive GST)
+    const taxRate = 0.18;
+    const baseValue = o.subtotal_price / (1 + taxRate);
+    const gstAmount = o.subtotal_price - baseValue;
+    
+    const vendorState = (vendor.business_details?.business_state || "").toLowerCase().trim();
+    const shippingState = (o.shipping_province || "").toLowerCase().trim();
+    const isIntraState = vendorState && shippingState && (vendorState === shippingState);
+
     document.getElementById('invoice-content').innerHTML = `
       <div class="invoice-header">
         <div>
@@ -149,7 +160,9 @@ body { background: #ffffff; color: #111827; font-family: -apple-system, BlinkMac
         </div>
         <div class="address-box">
           <h3>Buyer (Ship To)</h3>
-          <p><strong>${esc(o.shipping_name || o.customer_name)}</strong></p>
+          ${o.buyer_company ? `<p><strong>Company: ${esc(o.buyer_company)}</strong></p>` : ''}
+          ${o.buyer_gstin ? `<p><strong>GSTIN: ${esc(o.buyer_gstin)}</strong></p>` : ''}
+          <p><strong>Name: ${esc(o.shipping_name || o.customer_name)}</strong></p>
           <p>${esc(o.shipping_address1)}</p>
           ${o.shipping_address2 ? `<p>${esc(o.shipping_address2)}</p>` : ''}
           <p>${esc(o.shipping_city)}, ${esc(o.shipping_province)} ${esc(o.shipping_zip)}</p>
@@ -180,6 +193,7 @@ body { background: #ffffff; color: #111827; font-family: -apple-system, BlinkMac
             </tr>
           `).join('')}
         </tbody>
+
       </table>
 
       <div class="invoice-summary">
@@ -188,6 +202,27 @@ body { background: #ffffff; color: #111827; font-family: -apple-system, BlinkMac
             <td>Subtotal</td>
             <td>${fmtCurrency(o.subtotal_price)}</td>
           </tr>
+          ${isB2B ? `
+            <tr>
+              <td style="font-size: 12px; color: #6b7280; padding-top: 2px; padding-bottom: 2px;">Taxable Value</td>
+              <td style="font-size: 12px; color: #6b7280; padding-top: 2px; padding-bottom: 2px;">${fmtCurrency(baseValue)}</td>
+            </tr>
+            ${isIntraState ? `
+              <tr>
+                <td style="font-size: 12px; color: #6b7280; padding-top: 2px; padding-bottom: 2px;">CGST (9%)</td>
+                <td style="font-size: 12px; color: #6b7280; padding-top: 2px; padding-bottom: 2px;">${fmtCurrency(gstAmount / 2)}</td>
+              </tr>
+              <tr>
+                <td style="font-size: 12px; color: #6b7280; padding-top: 2px; padding-bottom: 2px;">SGST (9%)</td>
+                <td style="font-size: 12px; color: #6b7280; padding-top: 2px; padding-bottom: 2px;">${fmtCurrency(gstAmount / 2)}</td>
+              </tr>
+            ` : `
+              <tr>
+                <td style="font-size: 12px; color: #6b7280; padding-top: 2px; padding-bottom: 2px;">IGST (18%)</td>
+                <td style="font-size: 12px; color: #6b7280; padding-top: 2px; padding-bottom: 2px;">${fmtCurrency(gstAmount)}</td>
+              </tr>
+            `}
+          ` : ''}
           ${o.shipping_price > 0 ? `
             <tr>
               <td>Shipping Charges</td>

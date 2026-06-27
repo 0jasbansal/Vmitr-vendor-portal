@@ -3,36 +3,49 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Payouts - VMITR CART Vendor Portal</title>
+<title>Payouts &amp; Settlements - VMITR CART Vendor Portal</title>
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
 <div id="navbar"></div>
 <div class="container">
   <div class="page-header">
-    <h1>Payouts &amp; Earnings</h1>
-    <p>Track your earnings and payout history</p>
+    <h1>Payouts &amp; Settlements</h1>
+    <p>Track your double-entry running ledger transactions and payout settlements</p>
   </div>
   <div id="alert-area"></div>
 
+  <!-- Stats Grid -->
   <div class="stats-grid" id="payout-stats"></div>
 
+  <!-- Ledger Balance Account -->
   <div class="card">
-    <div class="card-header">
-      <h2>Payout History</h2>
-    </div>
-    <div id="payouts-table"></div>
-  </div>
-
-  <div class="card">
-    <h2>Earnings Breakdown</h2>
-    <p class="text-muted" style="margin-bottom:16px;">Your commission rate: <strong id="commission-rate">-</strong></p>
+    <h2>Running Ledger Balance Account</h2>
+    <p class="text-muted" style="margin-bottom:16px;">Transactions cleared/settled are automatically eligible for withdrawal requests.</p>
     <div class="table-responsive">
       <table class="data-table" id="breakdown-table">
-        <thead><tr><th>Order</th><th>Customer</th><th>Order Date</th><th>Revenue</th><th>Commission</th><th>Net Earnings</th></tr></thead>
+        <thead>
+          <tr>
+            <th>Date &amp; Time</th>
+            <th>Description</th>
+            <th>Reference ID</th>
+            <th>Credit (+)</th>
+            <th>Debit (-)</th>
+            <th>Status</th>
+            <th>Running Balance</th>
+          </tr>
+        </thead>
         <tbody id="breakdown-body"></tbody>
       </table>
     </div>
+  </div>
+
+  <!-- Payouts/Withdrawals History -->
+  <div class="card">
+    <div class="card-header">
+      <h2>Withdrawal &amp; Payout History</h2>
+    </div>
+    <div id="payouts-table"></div>
   </div>
 </div>
 
@@ -42,70 +55,88 @@
   if (!requireLogin()) throw '';
   await renderNav('vendor-payouts.html');
 
-  const vendor = getCurrentVendor();
-  const vendorId = vendor.id;
-  const commRate = vendor.commission_rate || 10;
-
   const payoutsData = await API.get('/api/vendor/payouts/');
+  const ledger = payoutsData.ledger_entries || [];
   const payouts = payoutsData.payouts || [];
-  const balance = {
-    total_revenue: payoutsData.total_revenue || 0,
-    total_commission: payoutsData.total_commission || 0,
-    paid_out: payoutsData.paid_out || 0,
-    available: payoutsData.available || 0,
-    pending_payout: payoutsData.pending_payout || 0
-  };
+  
+  const avail = payoutsData.available_balance || 0;
+  const pend = payoutsData.pending_balance || 0;
+  const withdrawn = payoutsData.total_withdrawn || 0;
 
-  const orders = await API.get('/api/vendor/orders/');
-  const filteredOrders = orders.filter(o => !['cancelled','refunded'].includes(o.status));
-
-  document.getElementById('commission-rate').textContent = commRate + '%';
-
+  // Stats Grid
   document.getElementById('payout-stats').innerHTML = `
-    <div class="stat-card sc-green"><div class="stat-label">Total Revenue</div><div class="stat-value">${fmtCurrency(balance.total_revenue)}</div></div>
-    <div class="stat-card sc-orange"><div class="stat-label">Total Commission (${commRate}%)</div><div class="stat-value">${fmtCurrency(balance.total_commission)}</div></div>
-    <div class="stat-card sc-purple"><div class="stat-label">Total Paid Out</div><div class="stat-value">${fmtCurrency(balance.paid_out)}</div></div>
-    <div class="stat-card sc-green"><div class="stat-label">Available Balance</div><div class="stat-value">${fmtCurrency(balance.available)}</div></div>
-    <div class="stat-card sc-orange"><div class="stat-label">Pending Payout</div><div class="stat-value">${payouts.filter(p=>p.status==='pending').reduce((s,p)=>s+p.net_amount,0) ? fmtCurrency(payouts.filter(p=>p.status==='pending').reduce((s,p)=>s+p.net_amount,0)) : 'Rs. 0'}</div></div>
-    <div class="stat-card sc-blue"><div class="stat-label">Payouts Processed</div><div class="stat-value">${payouts.length}</div></div>
+    <div class="stat-card sc-green">
+      <div class="stat-label">Available Balance</div>
+      <div class="stat-value green">${fmtCurrency(avail)}</div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">Eligible for immediate withdrawal</div>
+    </div>
+    <div class="stat-card sc-orange">
+      <div class="stat-label">Pending Settlement (Hold)</div>
+      <div class="stat-value orange">${fmtCurrency(pend)}</div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">In 7-day return window hold</div>
+    </div>
+    <div class="stat-card sc-purple">
+      <div class="stat-label">Total Withdrawn</div>
+      <div class="stat-value">${fmtCurrency(withdrawn)}</div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">Cleared bank transfers</div>
+    </div>
   `;
 
+  // Ledger Table
+  const ledgerContainer = document.getElementById('breakdown-body');
+  if (ledger.length === 0) {
+    ledgerContainer.innerHTML = '<tr><td colspan="7" class="text-muted" style="text-align:center;">No ledger transactions recorded yet.</td></tr>';
+  } else {
+    ledgerContainer.innerHTML = ledger.map(entry => {
+      let linkHtml = '-';
+      if (entry.order_id) {
+        linkHtml = `<a href="vendor-orders.html?view=${entry.order_id}">Order #${entry.order_id}</a>`;
+      } else if (entry.return_id) {
+        linkHtml = `<a href="vendor-returns.html?view=${entry.return_id}">Return #${entry.return_id}</a>`;
+      } else if (entry.withdrawal_id) {
+        linkHtml = `Withdrawal #${entry.withdrawal_id}`;
+      }
+
+      let creditHtml = entry.credit_amount > 0 ? `<span style="color:var(--green);font-weight:600;">+${fmtCurrency(entry.credit_amount)}</span>` : '-';
+      let debitHtml = entry.debit_amount > 0 ? `<span style="color:var(--danger);font-weight:600;">-${fmtCurrency(entry.debit_amount)}</span>` : '-';
+      
+      let statusHtml = '';
+      if (entry.status === 'pending') {
+        const clearsDate = entry.clears_at ? fmtDate(entry.clears_at) : '';
+        statusHtml = `<span class="badge badge-warning" style="font-size:11px;background-color:var(--warning-bg);color:var(--warning);border:1px solid var(--border);">Pending (Clears ${clearsDate})</span>`;
+      } else {
+        statusHtml = `<span class="badge badge-success" style="font-size:11px;background-color:var(--success-bg);color:var(--success);border:1px solid var(--border);">Cleared</span>`;
+      }
+
+      return `<tr>
+        <td>${fmtDateTime(entry.created_at)}</td>
+        <td style="font-size:13px;max-width:350px;word-break:break-word;">${esc(entry.description || '')}</td>
+        <td>${linkHtml}</td>
+        <td>${creditHtml}</td>
+        <td>${debitHtml}</td>
+        <td>${statusHtml}</td>
+        <td><strong>${fmtCurrency(entry.running_balance)}</strong></td>
+      </tr>`;
+    }).join('');
+  }
+
+  // Payouts/Withdrawals Table
   if (payouts.length === 0) {
-    document.getElementById('payouts-table').innerHTML = '<p class="text-muted">No payouts yet. Payouts are processed by the admin.</p>';
+    document.getElementById('payouts-table').innerHTML = '<p class="text-muted" style="padding:16px 0;">No processed payouts yet. You can submit withdrawal requests from the Withdrawals page.</p>';
   } else {
     document.getElementById('payouts-table').innerHTML = `<div class="table-responsive"><table class="data-table">
-      <thead><tr><th>#</th><th>Amount</th><th>Fee</th><th>Net Amount</th><th>Period</th><th>Status</th><th>Paid Date</th><th>Notes</th></tr></thead>
+      <thead><tr><th>#</th><th>Requested Amount</th><th>Fee</th><th>Net Amount</th><th>Status</th><th>Paid Date</th><th>Notes</th></tr></thead>
       <tbody>${payouts.sort((a,b)=>b.id-a.id).map(p => `<tr>
         <td>#${p.id}</td>
         <td>${fmtCurrency(p.amount)}</td>
         <td>${fmtCurrency(p.fee || 0)}</td>
         <td><strong>${fmtCurrency(p.net_amount)}</strong></td>
-        <td>${fmtDate(p.period_start)} &rarr; ${fmtDate(p.period_end)}</td>
         <td>${statusBadge(p.status)}</td>
         <td>${p.paid_at ? fmtDate(p.paid_at) : '-'}</td>
         <td>${esc(p.notes || '-')}</td>
       </tr>`).join('')}</tbody>
-      <tfoot><tr>
-        <td colspan="2" style="text-align:right;font-weight:600;">Total Paid Out:</td>
-        <td></td>
-        <td><strong>${fmtCurrency(payouts.filter(p=>p.status==='paid').reduce((s,p)=>s+p.net_amount,0))}</strong></td>
-        <td colspan="4"></td>
-      </tr></tfoot>
     </table></div>`;
   }
-
-  document.getElementById('breakdown-body').innerHTML = filteredOrders.sort((a,b)=>b.ordered_at.localeCompare(a.ordered_at)).map(o => {
-    const comm = o.total_price * commRate / 100;
-    const net = o.total_price - comm;
-    return `<tr>
-      <td><a href="vendor-orders.html?view=${o.id}">${esc(o.order_name)}</a></td>
-      <td>${esc(o.customer_name||'Guest')}</td>
-      <td>${fmtDate(o.ordered_at)}</td>
-      <td>${fmtCurrency(o.total_price)}</td>
-      <td style="color:var(--danger);">${fmtCurrency(comm)}</td>
-      <td style="color:var(--success);font-weight:600;">${fmtCurrency(net)}</td>
-    </tr>`;
-  }).join('') || '<tr><td colspan="6" class="text-muted">No orders yet.</td></tr>';
 })();
 </script>
 </body>

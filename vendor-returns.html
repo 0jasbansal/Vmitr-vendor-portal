@@ -26,11 +26,11 @@
     <div class="export-bar">
       <h2>Return Requests</h2>
       <div class="filter-bar" style="margin-bottom:0;">
-        <button class="btn btn-sm btn-primary" onclick="setFilter('')">All</button>
-        <button class="btn btn-sm btn-outline" onclick="setFilter('requested')">Requested</button>
-        <button class="btn btn-sm btn-outline" onclick="setFilter('approved')">Approved</button>
-        <button class="btn btn-sm btn-outline" onclick="setFilter('rejected')">Rejected</button>
-        <button class="btn btn-sm btn-outline" onclick="setFilter('refunded')">Refunded</button>
+        <button class="btn btn-sm btn-primary" onclick="setFilter('', this)">All</button>
+        <button class="btn btn-sm btn-outline" onclick="setFilter('requested', this)">Requested</button>
+        <button class="btn btn-sm btn-outline" onclick="setFilter('approved', this)">Approved</button>
+        <button class="btn btn-sm btn-outline" onclick="setFilter('rejected', this)">Rejected</button>
+        <button class="btn btn-sm btn-outline" onclick="setFilter('refunded', this)">Refunded</button>
       </div>
     </div>
     <div id="returns-table"></div>
@@ -64,8 +64,16 @@ if (!requireLogin()) throw '';
     return Array.isArray(data) ? data : [];
   }
 
-  window.setFilter = function (f) {
+  window.setFilter = function (f, btn) {
     currentFilter = f;
+    if (btn) {
+      document.querySelectorAll('.filter-bar button').forEach(b => {
+        b.classList.remove('btn-primary');
+        b.classList.add('btn-outline');
+      });
+      btn.classList.add('btn-primary');
+      btn.classList.remove('btn-outline');
+    }
     renderReturns();
   };
 
@@ -82,31 +90,38 @@ if (!requireLogin()) throw '';
       return;
     }
     document.getElementById('returns-table').innerHTML = `<div class="table-responsive"><table class="data-table">
-      <thead><tr><th>#</th><th>Order</th><th>Product</th><th>Customer</th><th>Reason</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead>
-      <tbody>${filtered.sort((a, b) => b.id - a.id).map(r => `<tr>
-        <td>#${r.id}</td>
-        <td>
-          <strong>${esc(r.order_name)}</strong>
-          ${r.shiprocket_awb ? `<div style="font-size:11px; margin-top:2px;"><span style="color:#4b5563;">AWB:</span> <strong style="color:var(--primary);">${esc(r.shiprocket_awb)}</strong></div>` : ''}
-        </td>
-        <td>
-          <div>${esc(r.product_title || '-')}</div>
-          ${r.sku ? `<small class="text-muted" style="display:block;margin-top:2px;">SKU: ${esc(r.sku)} (Qty: ${r.quantity || 1})</small>` : ''}
-        </td>
-        <td><div>${esc(r.customer_name)}</div><small class="text-muted">${esc(r.customer_email)}</small></td>
-        <td style="max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(r.reason)}">${esc(r.reason)}</td>
-        <td>${fmtDate(r.requested_at)}</td>
-        <td>
-          ${statusBadge(r.status)}
-          ${r.shiprocket_label_url ? `<div style="margin-top:4px;"><a href="${esc(r.shiprocket_label_url)}" target="_blank" style="font-size:11px; color:var(--primary); text-decoration:underline; font-weight:500;">Label PDF</a></div>` : ''}
-        </td>
-        <td>
-          <button class="btn btn-sm btn-link" onclick="viewReturn(${r.id})">View</button>
-          ${r.status === 'requested' ? `<button class="btn btn-sm btn-link" style="color:var(--success);" onclick="updateReturn(${r.id},'approved')">Approve</button><button class="btn btn-sm btn-link" style="color:var(--danger);" onclick="updateReturn(${r.id},'rejected')">Reject</button>` : ''}
-          ${r.status === 'approved' ? `<button class="btn btn-sm btn-link" onclick="updateReturn(${r.id},'received')">Mark Received</button>` : ''}
-          ${r.status === 'received' ? `<button class="btn btn-sm btn-link" style="color:var(--success);" onclick="updateReturn(${r.id},'refunded')">Mark Refunded</button>` : ''}
-        </td>
-      </tr>`).join('')}</tbody>
+      <thead><tr><th>#</th><th>Order</th><th>Product & Type</th><th>Customer</th><th>Reason</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>${filtered.sort((a, b) => b.id - a.id).map(r => {
+        const typeBadge = r.return_type === 'replacement' 
+          ? `<span style="font-size:11px; padding:2px 6px; border-radius:4px; font-weight:600; color:#1e40af; background:#dbeafe; border:1px solid #bfdbfe; text-transform:capitalize; display:inline-block; margin-top:4px;">Replacement</span>`
+          : `<span style="font-size:11px; padding:2px 6px; border-radius:4px; font-weight:600; color:#b45309; background:#fef3c7; border:1px solid #fde68a; text-transform:capitalize; display:inline-block; margin-top:4px;">Refund</span>`;
+          
+        return `<tr>
+          <td>#${r.id}</td>
+          <td>
+            <strong>${esc(r.order_name)}</strong>
+            ${r.shiprocket_awb ? `<div style="font-size:11px; margin-top:2px;"><span style="color:#4b5563;">AWB:</span> <strong style="color:var(--primary);">${esc(r.shiprocket_awb)}</strong></div>` : ''}
+          </td>
+          <td>
+            <div>${esc(r.product_title || '-')}</div>
+            ${r.sku ? `<small class="text-muted" style="display:block;margin-top:2px;">SKU: ${esc(r.sku)} (Qty: ${r.quantity || 1})</small>` : ''}
+            <div>${typeBadge}</div>
+          </td>
+          <td><div>${esc(r.customer_name)}</div><small class="text-muted">${esc(r.customer_email)}</small></td>
+          <td style="max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(r.reason)}">${esc(r.reason)}</td>
+          <td>${fmtDate(r.requested_at)}</td>
+          <td>
+            ${statusBadge(r.status)}
+            ${r.shiprocket_label_url ? `<div style="margin-top:4px;"><a href="${esc(r.shiprocket_label_url)}" target="_blank" style="font-size:11px; color:var(--primary); text-decoration:underline; font-weight:500;">Label PDF</a></div>` : ''}
+          </td>
+          <td>
+            <button class="btn btn-sm btn-link" onclick="viewReturn(${r.id})">View</button>
+            ${r.status === 'requested' ? `<button class="btn btn-sm btn-link" style="color:var(--success);" onclick="updateReturn(${r.id},'approved')">Approve</button><button class="btn btn-sm btn-link" style="color:var(--danger);" onclick="updateReturn(${r.id},'rejected')">Reject</button>` : ''}
+            ${r.status === 'approved' ? `<button class="btn btn-sm btn-link" onclick="updateReturn(${r.id},'received')">Mark Received</button>` : ''}
+            ${r.status === 'received' ? (r.return_type === 'replacement' ? `<button class="btn btn-sm btn-link" style="color:var(--success);" onclick="updateReturn(${r.id},'replaced')">Mark Replaced</button>` : `<button class="btn btn-sm btn-link" style="color:var(--success);" onclick="updateReturn(${r.id},'refunded')">Mark Refunded</button>`) : ''}
+          </td>
+        </tr>`;
+      }).join('')}</tbody>
     </table></div>`;
   }
 
@@ -139,20 +154,22 @@ if (!requireLogin()) throw '';
         <tr><td>Quantity</td><td>${r.quantity || 1}</td></tr>
         <tr><td>Customer</td><td>${esc(r.customer_name)} &lt;${esc(r.customer_email)}&gt;</td></tr>
         <tr><td>Return Reason</td><td>${esc(r.reason)}</td></tr>
+        <tr><td>Return Type</td><td><strong style="text-transform:capitalize;">${r.return_type || 'refund'}</strong></td></tr>
+        ${r.damaged_photo_url ? `<tr><td>Damaged Good Photo</td><td><a href="${API_BASE}${r.damaged_photo_url}" target="_blank" style="color:var(--primary); font-weight:600; text-decoration:underline;">View Photo</a><br><img src="${API_BASE}${r.damaged_photo_url}" style="max-width:180px; max-height:120px; border-radius:6px; border:1px solid #d1d5db; margin-top:8px; display:block;"></td></tr>` : ''}
         <tr><td>Status</td><td>${statusBadge(r.status)}</td></tr>
         <tr><td>Requested On</td><td>${fmtDate(r.requested_at)}</td></tr>
         ${r.admin_notes ? `<tr><td>Admin Notes</td><td>${esc(r.admin_notes)}</td></tr>` : ''}
       </table>
       
       ${srSection}
-
+      
       ${r.status === 'requested' ? `
       <div style="margin-top:20px;display:flex;gap:12px;">
         <button class="btn btn-success" onclick="updateReturn(${r.id},'approved')">Approve Return</button>
         <button class="btn btn-danger" onclick="updateReturn(${r.id},'rejected')">Reject Return</button>
       </div>` : ''}
       ${r.status === 'approved' ? `<div style="margin-top:20px;"><button class="btn btn-secondary" onclick="updateReturn(${r.id},'received')">Mark as Received</button></div>` : ''}
-      ${r.status === 'received' ? `<div style="margin-top:20px;"><button class="btn btn-success" onclick="updateReturn(${r.id},'refunded')">Mark as Refunded</button></div>` : ''}
+      ${r.status === 'received' ? `<div style="margin-top:20px;">${r.return_type === 'replacement' ? `<button class="btn btn-success" onclick="updateReturn(${r.id},'replaced')">Mark as Replaced</button>` : `<button class="btn btn-success" onclick="updateReturn(${r.id},'refunded')">Mark as Refunded</button>`}</div>` : ''}
     `;
   };
 

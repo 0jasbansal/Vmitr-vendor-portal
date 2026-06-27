@@ -31,6 +31,18 @@ async def verify_and_update_schema():
         ("vendor_returns", "shiprocket_awb", "VARCHAR(50) NULL"),
         ("vendor_returns", "shiprocket_label_url", "TEXT NULL"),
         ("vendor_returns", "shiprocket_status", "VARCHAR(50) NULL"),
+        # B2B order fields
+        ("vendor_orders", "buyer_company", "VARCHAR(255) NULL"),
+        ("vendor_orders", "buyer_gstin", "VARCHAR(50) NULL"),
+        # Return replacement and photo validation fields
+        ("vendor_returns", "return_type", "VARCHAR(50) DEFAULT 'refund'"),
+        ("vendor_returns", "damaged_photo_url", "TEXT NULL"),
+        # Order confirmation call fields
+        ("vendor_orders", "confirmation_status", "VARCHAR(50) DEFAULT 'pending_call'"),
+        ("vendor_orders", "confirmation_call_sid", "VARCHAR(100) NULL"),
+        # Dropship reseller fields
+        ("vendor_orders", "is_dropship", "BOOLEAN DEFAULT FALSE"),
+        ("vendor_orders", "reseller_id", "INTEGER NULL"),
     ]
     async with engine.begin() as conn:
         for table, column, col_type in commands:

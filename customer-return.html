@@ -158,7 +158,7 @@
 </div>
 
 <script>
-const API_BASE = 'http://localhost:8000';
+const API_BASE = '';
 let activeOrder = null;
 
 function showAlert(type, msg) {
@@ -226,27 +226,46 @@ function renderEligibleItems(items) {
     
     return `
       <div class="item-row">
-        <input type="checkbox" class="item-check" data-sku="${escapeHtml(item.sku)}" data-order-id="${item.order_id}" onchange="toggleItemInputs(this, ${idx})">
+        <input type="checkbox" class="item-check" data-idx="${idx}" data-sku="${escapeHtml(item.sku)}" data-order-id="${item.order_id}" onchange="toggleItemInputs(this, ${idx})">
         <div class="item-details">
           <div class="item-title">${escapeHtml(item.title)}</div>
           <div class="item-meta">SKU: ${escapeHtml(item.sku)} | Price: Rs. ${item.price.toFixed(2)}</div>
           
-          <div class="item-options" id="options-${idx}" style="display:none;">
-            <div class="options-group">
-              <label>Quantity to Return</label>
-              <select class="item-qty" id="qty-${idx}">
-                ${qtyOptions}
-              </select>
+          <div class="item-options" id="options-${idx}" style="display:none; flex-direction:column; gap:10px;">
+            <div style="display:flex; gap:12px;">
+              <div class="options-group">
+                <label>Quantity to Return</label>
+                <select class="item-qty" id="qty-${idx}">
+                  ${qtyOptions}
+                </select>
+              </div>
+              <div class="options-group">
+                <label>Action Requested</label>
+                <select class="item-action" id="action-${idx}" onchange="togglePhotoUpload(${idx})">
+                  <option value="refund">Refund</option>
+                  <option value="replacement">Replacement</option>
+                </select>
+              </div>
+              <div class="options-group" style="flex:2;">
+                <label>Reason for Return</label>
+                <select class="item-reason" id="reason-${idx}">
+                  <option value="Defective/Damaged">Defective/Damaged</option>
+                  <option value="Wrong Item Sent">Wrong Item Sent</option>
+                  <option value="Item Not as Described">Item Not as Described</option>
+                  <option value="No Longer Needed">No Longer Needed</option>
+                  <option value="Size/Fit Issue">Size/Fit Issue</option>
+                </select>
+              </div>
             </div>
-            <div class="options-group" style="flex:2;">
-              <label>Reason for Return</label>
-              <select class="item-reason" id="reason-${idx}">
-                <option value="Defective/Damaged">Defective/Damaged</option>
-                <option value="Wrong Item Sent">Wrong Item Sent</option>
-                <option value="Item Not as Described">Item Not as Described</option>
-                <option value="No Longer Needed">No Longer Needed</option>
-                <option value="Size/Fit Issue">Size/Fit Issue</option>
-              </select>
+            
+            <div class="photo-upload-container" id="photo-container-${idx}" style="display:none; padding:12px; background:#f9fafb; border:1px dashed #d1d5db; border-radius:6px;">
+              <label style="display:block; font-size:11px; color:#4b5563; margin-bottom:5px; text-transform:uppercase; font-weight:700;">Upload Photo of Damaged Good (Required for Refund)</label>
+              <input type="file" accept="image/*" onchange="uploadPhoto(this, ${idx})" style="font-size:12px;">
+              <input type="hidden" id="photo-url-${idx}">
+              <div class="photo-status" id="photo-status-${idx}" style="font-size:12px; color:#6b7280; margin-top:4px;"></div>
+              <div class="photo-preview" id="photo-preview-${idx}" style="margin-top:6px; display:none;">
+                <img src="" style="max-width:150px; max-height:100px; border-radius:6px; border:1px solid #d1d5db;">
+              </div>
             </div>
           </div>
         </div>
@@ -255,10 +274,66 @@ function renderEligibleItems(items) {
   }).join('');
 }
 
+window.togglePhotoUpload = function(idx) {
+  const action = document.getElementById(`action-${idx}`).value;
+  const photoContainer = document.getElementById(`photo-container-${idx}`);
+  if (action === 'refund') {
+    photoContainer.style.display = 'block';
+  } else {
+    photoContainer.style.display = 'none';
+  }
+};
+
+window.uploadPhoto = async function(input, idx) {
+  const statusDiv = document.getElementById(`photo-status-${idx}`);
+  const previewDiv = document.getElementById(`photo-preview-${idx}`);
+  const previewImg = previewDiv.querySelector('img');
+  const urlInput = document.getElementById(`photo-url-${idx}`);
+  
+  if (input.files.length === 0) return;
+  const file = input.files[0];
+  
+  // Client side file size check (5MB)
+  if (file.size > 5 * 1024 * 1024) {
+    statusDiv.style.color = '#b91c1c';
+    statusDiv.textContent = 'Error: File size exceeds 5MB limit.';
+    input.value = '';
+    return;
+  }
+  
+  statusDiv.style.color = '#6b7280';
+  statusDiv.textContent = 'Uploading photo...';
+  previewDiv.style.display = 'none';
+  urlInput.value = '';
+  
+  const formData = new FormData();
+  formData.append('file', file);
+  
+  try {
+    const res = await fetch(`${API_BASE}/api/customer/returns/upload`, {
+      method: 'POST',
+      body: formData
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Upload failed');
+    
+    urlInput.value = data.url;
+    statusDiv.style.color = '#166534';
+    statusDiv.textContent = 'Upload successful!';
+    
+    previewImg.src = API_BASE + data.url;
+    previewDiv.style.display = 'block';
+  } catch (err) {
+    statusDiv.style.color = '#b91c1c';
+    statusDiv.textContent = 'Error: ' + err.message;
+  }
+};
+
 function toggleItemInputs(chk, idx) {
   const optionsDiv = document.getElementById(`options-${idx}`);
   if (chk.checked) {
     optionsDiv.style.display = 'flex';
+    togglePhotoUpload(idx);
   } else {
     optionsDiv.style.display = 'none';
   }
@@ -285,27 +360,46 @@ async function handleSubmit(e) {
   btn.textContent = 'Submitting...';
   
   try {
-    // We group by order_id. If items belong to different order partitions (due to vendor split),
-    // we make separate submit calls.
     const submissions = {};
+    let validationError = null;
     
     checkboxes.forEach(chk => {
       const orderId = parseInt(chk.getAttribute('data-order-id'));
       const sku = chk.getAttribute('data-sku');
+      const idx = chk.getAttribute('data-idx');
       
-      // Find the index of this checkbox to get its quantity and reason inputs
-      const row = chk.closest('.item-row');
-      const qtySelect = row.querySelector('.item-qty');
-      const reasonSelect = row.querySelector('.item-reason');
+      const qtySelect = document.getElementById(`qty-${idx}`);
+      const reasonSelect = document.getElementById(`reason-${idx}`);
+      const actionSelect = document.getElementById(`action-${idx}`);
+      const photoUrlInput = document.getElementById(`photo-url-${idx}`);
       
       const qty = parseInt(qtySelect.value);
       const reason = reasonSelect.value;
+      const returnType = actionSelect.value;
+      const damagedPhotoUrl = photoUrlInput.value;
+      
+      if (returnType === 'refund' && !damagedPhotoUrl) {
+        validationError = `Please upload a photo of the damaged goods to request a refund for item: ${sku}`;
+      }
       
       if (!submissions[orderId]) {
         submissions[orderId] = [];
       }
-      submissions[orderId].push({ sku, quantity: qty, reason });
+      submissions[orderId].push({ 
+        sku, 
+        quantity: qty, 
+        reason, 
+        return_type: returnType, 
+        damaged_photo_url: damagedPhotoUrl || null 
+      });
     });
+    
+    if (validationError) {
+      showAlert('error', validationError);
+      btn.disabled = false;
+      btn.textContent = 'Submit Return Request';
+      return;
+    }
     
     // Send API requests for each order group
     for (const [orderId, items] of Object.entries(submissions)) {

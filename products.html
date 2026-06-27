@@ -100,6 +100,68 @@
             <small class="text-muted">If this product is on sale, enter the original price here to show a discount.</small>
           </div>
         </div>
+        
+        <!-- Pricing Payout & Settlement Calculator -->
+        <div class="pricing-calc-container" style="background: var(--cream); border: 1px solid var(--border-light); border-radius: var(--radius); padding: 20px; margin-bottom: 20px;">
+          <h4 style="font-size: 14px; font-weight: 700; color: var(--green); margin: 0 0 8px 0; display: flex; align-items: center; gap: 8px;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--orange);"><rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect><line x1="9" y1="22" x2="9" y2="16"></line><line x1="8" y1="12" x2="8" y2="12"></line><line x1="12" y1="12" x2="12" y2="12"></line><line x1="16" y1="12" x2="16" y2="12"></line><line x1="8" y1="16" x2="8" y2="16"></line><line x1="12" y1="16" x2="12" y2="16"></line><line x1="16" y1="16" x2="16" y2="16"></line><line x1="9" y1="18" x2="15" y2="18"></line><line x1="8" y1="8" x2="16" y2="8"></line></svg>
+            Payout & Settlement Calculator
+          </h4>
+          <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 15px;">
+            Input a target payout to calculate the required customer price, or see your estimated earnings for the current price.
+          </p>
+          <div class="form-row" style="margin-bottom: 12px;">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label style="font-size: 12px; font-weight: 600; color: var(--text-secondary);">Desired Payout (Target Earning) (INR)</label>
+              <input type="number" id="calc-payout" step="0.01" min="0" placeholder="0.00" style="padding: 8px; font-size: 14px;">
+              <small class="text-muted" style="font-size: 10px;">The amount you want deposited in your bank account.</small>
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label style="font-size: 12px; font-weight: 600; color: var(--text-secondary);">Commission Rate (%)</label>
+              <input type="number" id="calc-comm-rate" step="0.1" min="0" max="100" value="10" style="padding: 8px; font-size: 14px; background: #e5e7eb; cursor: not-allowed;" disabled>
+              <small class="text-muted" style="font-size: 10px;">Your locked platform commission rate.</small>
+            </div>
+          </div>
+          <div class="form-row" style="margin-bottom: 15px;">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label style="font-size: 12px; font-weight: 600; color: var(--text-secondary);">Forward Shipping Fee (INR)</label>
+              <input type="number" id="calc-shipping" step="1" min="0" value="60" style="padding: 8px; font-size: 14px;">
+              <small class="text-muted" style="font-size: 10px;">Forward shipping fee (Shiprocket default: ₹60).</small>
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label style="font-size: 12px; font-weight: 600; color: var(--text-secondary);">TCS + TDS Taxes (%)</label>
+              <input type="number" id="calc-tax-rate" step="0.1" min="0" max="100" value="2" style="padding: 8px; font-size: 14px; background: #e5e7eb; cursor: not-allowed;" disabled>
+              <small class="text-muted" style="font-size: 10px;">Government tax deductions (TCS 1% + TDS 1%).</small>
+            </div>
+          </div>
+          
+          <div style="background: var(--white); border: 1px solid var(--border-light); border-radius: var(--radius); padding: 12px; font-size: 13px;">
+            <div style="font-weight: 700; color: var(--green); margin-bottom: 8px; border-bottom: 1px dashed var(--border-light); padding-bottom: 6px; display: flex; align-items: center; justify-content: space-between;">
+              <span>Calculation Breakdown:</span>
+              <span style="font-size: 10px; font-weight: normal; color: var(--text-muted);">Formula: Payout = Price - (Commission + 20) - Shipping - Taxes</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+              <span style="color: var(--text-secondary);">Customer Price on Store:</span>
+              <strong id="summary-price" style="color: var(--orange);">Rs. 0.00</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+              <span style="color: var(--text-secondary); padding-left: 12px;">— Platform Commission (<span id="lbl-comm-rate">10</span>% + Rs. 20):</span>
+              <span id="summary-comm" style="color: var(--danger); font-weight: 500;">-Rs. 0.00</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+              <span style="color: var(--text-secondary); padding-left: 12px;">— Shipping Fee (Forward):</span>
+              <span id="summary-shipping" style="color: var(--danger); font-weight: 500;">-Rs. 0.00</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; margin-bottom: 6px; border-bottom: 1px solid var(--border-light); padding-bottom: 6px;">
+              <span style="color: var(--text-secondary); padding-left: 12px;">— Government Taxes (<span id="lbl-tax-rate">2</span>%):</span>
+              <span id="summary-tax" style="color: var(--danger); font-weight: 500;">-Rs. 0.00</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; font-weight: 700; font-size: 14px; padding-top: 4px; color: var(--green);">
+              <span>Estimated Seller Payout:</span>
+              <span id="summary-payout">Rs. 0.00</span>
+            </div>
+          </div>
+        </div>
         <div class="form-row">
           <div class="form-group">
             <label>Product Code (SKU) (Optional)</label>
@@ -328,6 +390,13 @@ function clearForm() {
   document.getElementById('product-form').reset();
   document.getElementById('f-quantity').value = '0';
   document.getElementById('f-weight').value = '0';
+  
+  // Reset calculator to defaults
+  document.getElementById('calc-payout').value = '';
+  document.getElementById('calc-comm-rate').value = currentCommissionRate;
+  document.getElementById('calc-shipping').value = '60';
+  document.getElementById('calc-tax-rate').value = '2';
+  updateCalculations('price');
 }
 
 async function editProduct(id) {
@@ -354,6 +423,9 @@ async function editProduct(id) {
   document.getElementById('f-seo-title').value = p.seo_title || '';
   document.getElementById('f-seo-keywords').value = p.seo_keywords || '';
   document.getElementById('f-seo-desc').value = p.seo_description || '';
+  
+  // Update calculator calculations based on loaded price
+  updateCalculations('price');
   switchTab('form');
 }
 
@@ -458,7 +530,95 @@ async function handleCsv(input) {
   reader.readAsText(input.files[0]);
 }
 
+// Meesho Payout Calculator Logic
+let currentCommissionRate = 10.0; // Fallback default
+
+async function initCalculator() {
+  // Try to load vendor profile for custom commission rate
+  let vendor = getCurrentVendor();
+  if (!vendor) {
+    vendor = await fetchVendor();
+  }
+  if (vendor && vendor.commission_rate !== undefined && vendor.commission_rate !== null) {
+    currentCommissionRate = parseFloat(vendor.commission_rate);
+    const commInput = document.getElementById('calc-comm-rate');
+    if (commInput) commInput.value = currentCommissionRate;
+  }
+  
+  // Set up event listeners
+  const priceInput = document.getElementById('f-price');
+  const payoutInput = document.getElementById('calc-payout');
+  const commRateInput = document.getElementById('calc-comm-rate');
+  const shippingInput = document.getElementById('calc-shipping');
+  const taxRateInput = document.getElementById('calc-tax-rate');
+  
+  if (priceInput) priceInput.addEventListener('input', () => updateCalculations('price'));
+  if (payoutInput) payoutInput.addEventListener('input', () => updateCalculations('payout'));
+  if (commRateInput) commRateInput.addEventListener('input', () => updateCalculations('price'));
+  if (shippingInput) shippingInput.addEventListener('input', () => updateCalculations('price'));
+  if (taxRateInput) taxRateInput.addEventListener('input', () => updateCalculations('price'));
+  
+  updateCalculations('price');
+}
+
+function updateCalculations(source) {
+  const priceInput = document.getElementById('f-price');
+  const payoutInput = document.getElementById('calc-payout');
+  const commRateInput = document.getElementById('calc-comm-rate');
+  const shippingInput = document.getElementById('calc-shipping');
+  const taxRateInput = document.getElementById('calc-tax-rate');
+  
+  if (!priceInput || !payoutInput || !commRateInput || !shippingInput || !taxRateInput) return;
+  
+  const commRate = parseFloat(commRateInput.value) || 0;
+  const shipping = parseFloat(shippingInput.value) || 0;
+  const taxRate = parseFloat(taxRateInput.value) || 0;
+  
+  const commRateLbl = document.getElementById('lbl-comm-rate');
+  const taxRateLbl = document.getElementById('lbl-tax-rate');
+  if (commRateLbl) commRateLbl.textContent = commRate.toFixed(1);
+  if (taxRateLbl) taxRateLbl.textContent = taxRate.toFixed(1);
+  
+  const factor = 1 - (commRate / 100) - (taxRate / 100);
+  
+  if (source === 'payout') {
+    const payout = parseFloat(payoutInput.value) || 0;
+    if (factor > 0) {
+      const price = (payout + shipping + 20) / factor;
+      priceInput.value = price > 0 ? price.toFixed(2) : '';
+    } else {
+      priceInput.value = '';
+    }
+  }
+  
+  // Now calculate deductions and payout based on the price input
+  const price = parseFloat(priceInput.value) || 0;
+  const commAmount = price > 0 ? (price * (commRate / 100)) + 20 : 0;
+  const taxAmount = price * (taxRate / 100);
+  const payoutAmount = price > 0 ? price - commAmount - shipping - taxAmount : 0;
+  
+  // Format helper for currency (standard Rs. formatting)
+  const fmt = (v) => 'Rs.\u00a0' + Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  
+  const summaryPrice = document.getElementById('summary-price');
+  const summaryComm = document.getElementById('summary-comm');
+  const summaryShipping = document.getElementById('summary-shipping');
+  const summaryTax = document.getElementById('summary-tax');
+  const summaryPayout = document.getElementById('summary-payout');
+  
+  if (summaryPrice) summaryPrice.textContent = fmt(price);
+  if (summaryComm) summaryComm.textContent = '-' + fmt(commAmount);
+  if (summaryShipping) summaryShipping.textContent = '-' + fmt(shipping);
+  if (summaryTax) summaryTax.textContent = '-' + fmt(taxAmount);
+  if (summaryPayout) summaryPayout.textContent = fmt(payoutAmount);
+  
+  if (source === 'price' && price > 0) {
+    payoutInput.value = payoutAmount > 0 ? payoutAmount.toFixed(2) : '0.00';
+  }
+}
+
 // Init
+initCalculator();
 switchTab('list');
 renderList();
 </script>

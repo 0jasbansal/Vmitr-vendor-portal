@@ -1,10 +1,13 @@
 import logging
-from typing import List
+import os
+from datetime import datetime
+from typing import List, Optional
 from pydantic import BaseModel, Field
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, File, UploadFile
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
+from app.config import settings
 from app.models.order import VendorOrder, VendorOrderItem
 from app.models.return_ import VendorReturn
 
@@ -19,6 +22,8 @@ class ReturnItemSubmit(BaseModel):
     sku: str
     quantity: int
     reason: str
+    return_type: str = "refund"  # "refund" or "replacement"
+    damaged_photo_url: Optional[str] = None
 
 class ReturnSubmitRequest(BaseModel):
     order_id: int
@@ -111,6 +116,13 @@ async def submit_return(
     created_returns = []
     
     for req_item in req.items:
+        # Refund validation: photo is required
+        if req_item.return_type == "refund" and not req_item.damaged_photo_url:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Photo of damaged goods is required for refund requests."
+            )
+            
         if req_item.quantity <= 0:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -157,7 +169,9 @@ async def submit_return(
             status="requested",
             sku=req_item.sku,
             quantity=req_item.quantity,
-            refund_amount=order_item.price * req_item.quantity
+            refund_amount=order_item.price * req_item.quantity,
+            return_type=req_item.return_type,
+            damaged_photo_url=req_item.damaged_photo_url
         )
         db.add(ret)
         created_returns.append(ret)
@@ -232,7 +246,9 @@ async def track_order(
                     "refund_amount": float(r.refund_amount) if r.refund_amount else 0.0,
                     "shiprocket_awb": r.shiprocket_awb,
                     "shiprocket_status": r.shiprocket_status,
-                    "shiprocket_label_url": r.shiprocket_label_url
+                    "shiprocket_label_url": r.shiprocket_label_url,
+                    "return_type": r.return_type,
+                    "damaged_photo_url": r.damaged_photo_url
                 } for r in existing_returns
             ]
         })
@@ -242,4 +258,27 @@ async def track_order(
         "customer_email": req.email,
         "orders": order_details
     }
+
+
+@router.post("/upload")
+async def upload_damaged_photo(
+    file: UploadFile = File(...)
+):
+    # Validate it's an image
+    if not file.content_type.startswith("image/"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="File must be an image."
+        )
+    
+    # Save the file
+    os.makedirs(os.path.join(settings.UPLOAD_DIR, "returns"), exist_ok=True)
+    filename = f"return_{datetime.utcnow().timestamp()}_{file.filename}"
+    file_path = os.path.join(settings.UPLOAD_DIR, "returns", filename)
+    
+    with open(file_path, "wb") as f:
+        f.write(await file.read())
+        
+    url = f"/{settings.UPLOAD_DIR}/returns/{filename}"
+    return {"url": url}
 

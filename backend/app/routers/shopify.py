@@ -308,3 +308,33 @@ async def shopify_order_created_webhook(
 
     logger.info(f"Successfully processed order {shopify_order_id}. Split created for vendor IDs: {created_orders}")
     return {"status": "success", "synced_vendors": created_orders}
+
+@router.get("/health")
+async def shopify_health_check():
+    store = settings.SHOPIFY_STORE
+    token = settings.SHOPIFY_API_PASSWORD
+    if not token or not store:
+        return {"status": "error", "detail": "Shopify API credentials not configured in settings"}
+    
+    url = f"https://{store}/admin/api/{settings.SHOPIFY_API_VERSION}/shop.json"
+    headers = {"X-Shopify-Access-Token": token}
+
+    
+    async with httpx.AsyncClient() as client:
+        try:
+            res = await client.get(url, headers=headers)
+            if res.status_code == 200:
+                data = res.json().get("shop", {})
+                return {
+                    "status": "connected",
+                    "shop_name": data.get("name"),
+                    "domain": data.get("domain"),
+                    "myshopify_domain": data.get("myshopify_domain"),
+                    "email": data.get("email"),
+                    "currency": data.get("currency")
+                }
+            else:
+                return {"status": "error", "code": res.status_code, "detail": res.text}
+        except Exception as e:
+            return {"status": "error", "detail": str(e)}
+
